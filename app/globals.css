@@ -1,0 +1,233 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Theme tokens
+   ---------------------------------------------------------------------------
+   Every colour in the site resolves through these five values, so a theme is a
+   block of numbers rather than a fork of the components. Channels are
+   space-separated RGB so Tailwind can apply opacity: text-helios-dark/60
+   compiles to rgb(var(--helios-ink) / 0.6).
+
+   Add a theme here and in lib/theme.ts, and it appears in the switcher.
+--------------------------------------------------------------------------- */
+
+:root,
+[data-theme="helios"] {
+  --helios-ink: 10 10 10;
+  --helios-paper: 231 231 231;
+  --helios-surface: 247 247 247;
+  --helios-accent: 212 175 55;
+  --helios-accent-text: 122 98 22;
+  --helios-good: #15803d;
+  --helios-warn: #a1782a;
+  --helios-bad: #b91c1c;
+  color-scheme: light;
+}
+
+/* White paper, darker ink, gold that still passes on white. */
+[data-theme="light"] {
+  --helios-ink: 17 17 17;
+  --helios-paper: 255 255 255;
+  --helios-surface: 244 244 241;
+  --helios-accent: 176 128 24;
+  --helios-accent-text: 116 84 12;
+  --helios-good: #15803d;
+  --helios-warn: #8a6414;
+  --helios-bad: #b91c1c;
+  color-scheme: light;
+}
+
+/* Night reading: the ink becomes light, the paper becomes near-black. */
+[data-theme="dark"] {
+  --helios-ink: 240 238 232;
+  --helios-paper: 12 12 13;
+  --helios-surface: 23 23 25;
+  --helios-accent: 228 190 80;
+  --helios-accent-text: 240 208 132;
+  --helios-good: #4ade80;
+  --helios-warn: #f2c14e;
+  --helios-bad: #f87171;
+  color-scheme: dark;
+}
+
+/* Accessibility: pure black on pure white, a dark amber accent, larger type,
+   stronger borders and underlined links. See the overrides below. */
+[data-theme="contrast"] {
+  --helios-ink: 0 0 0;
+  --helios-paper: 255 255 255;
+  --helios-surface: 255 255 255;
+  --helios-accent: 102 62 0;
+  --helios-accent-text: 90 54 0;
+  --helios-good: #14532d;
+  --helios-warn: #6b4a00;
+  --helios-bad: #991b1b;
+  color-scheme: light;
+}
+
+/* Future: cool teal light on a deep instrument-panel navy. */
+[data-theme="future"] {
+  --helios-ink: 226 252 255;
+  --helios-paper: 6 20 26;
+  --helios-surface: 12 33 41;
+  --helios-accent: 64 232 208;
+  --helios-accent-text: 130 246 232;
+  --helios-good: #34d399;
+  --helios-warn: #fbbf24;
+  --helios-bad: #fb7185;
+  color-scheme: dark;
+}
+
+/* Ember: the literal black and orange. */
+[data-theme="ember"] {
+  --helios-ink: 250 243 236;
+  --helios-paper: 14 10 8;
+  --helios-surface: 26 18 13;
+  --helios-accent: 240 90 0;
+  --helios-accent-text: 255 168 110;
+  --helios-good: #4ade80;
+  --helios-warn: #fbbf24;
+  --helios-bad: #fb7185;
+  color-scheme: dark;
+}
+
+/* First tab stop on every page: jumps past the header to the main landmark. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  border-radius: 9999px;
+  background: rgb(var(--helios-ink));
+  color: rgb(var(--helios-paper));
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid rgb(var(--helios-accent));
+  outline-offset: 3px;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: rgb(var(--helios-paper));
+}
+
+body {
+  background-color: rgb(var(--helios-paper));
+  color: rgb(var(--helios-ink));
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+::selection {
+  background: rgb(var(--helios-accent));
+  color: rgb(var(--helios-ink));
+}
+
+@layer base {
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--helios-accent));
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60;
+  }
+  .rule {
+    @apply border-t border-helios-dark/10;
+  }
+  .gold-rule {
+    @apply h-px w-full bg-gradient-to-r from-helios-gold via-helios-gold/40 to-transparent;
+  }
+  .link-underline {
+    @apply relative inline-block after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-helios-gold after:transition-all hover:after:w-full;
+  }
+
+  /* Charts draw in the theme's ink and accent rather than fixed hex, so the
+     simulator's profile stays readable when the page goes dark. */
+  .chart-axis {
+    stroke: rgb(var(--helios-ink) / 0.25);
+  }
+  .chart-grid {
+    stroke: rgb(var(--helios-ink) / 0.1);
+  }
+  .chart-solar {
+    fill: rgb(var(--helios-accent) / 0.35);
+    stroke: rgb(var(--helios-accent));
+  }
+  .chart-load {
+    stroke: rgb(var(--helios-ink));
+  }
+  .chart-battery {
+    fill: rgb(var(--helios-ink));
+  }
+  .chart-soc {
+    stroke: var(--helios-good);
+  }
+  .chart-label {
+    fill: rgb(var(--helios-ink) / 0.65);
+  }
+  .chart-soc-label {
+    fill: var(--helios-good);
+  }
+}
+
+/* Accessibility theme: more than colour. */
+html[data-theme="contrast"] {
+  font-size: 112.5%;
+}
+
+[data-theme="contrast"] .eyebrow,
+[data-theme="contrast"] .text-helios-dark\/40,
+[data-theme="contrast"] .text-helios-dark\/50,
+[data-theme="contrast"] .text-helios-dark\/55,
+[data-theme="contrast"] .text-helios-dark\/60 {
+  color: rgb(var(--helios-ink) / 0.9);
+}
+
+[data-theme="contrast"] .border-helios-dark\/10 {
+  border-color: rgb(var(--helios-ink) / 0.35);
+}
+
+[data-theme="contrast"] .border-helios-dark\/15 {
+  border-color: rgb(var(--helios-ink) / 0.4);
+}
+
+[data-theme="contrast"] .link-underline {
+  text-decoration-line: underline;
+  text-underline-offset: 3px;
+}
+
+[data-theme="contrast"] :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline-width: 3px;
+}
+
+/* On the dark themes, Tailwind's 800-level status text is too dark to read. */
+:is([data-theme="dark"], [data-theme="future"], [data-theme="ember"]) .text-red-800 {
+  color: #fecaca;
+}
+
+:is([data-theme="dark"], [data-theme="future"], [data-theme="ember"]) .text-emerald-800 {
+  color: #bbf7d0;
+}

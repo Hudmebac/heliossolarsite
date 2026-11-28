@@ -1,2 +1,298 @@
-# heliossolarsite
-Helios is an independent research layer for UK homeowners. We take the claims made about home energy - payback, export rates, battery value, charging cost - and hold them against primary sources, dated assumptions and honest ranges. Then we show you the working.
+# Helios
+
+Independent energy intelligence for UK homeowners. Four planning tools, a research library, and one shared model behind all of them. No commissions, no installer rankings for sale, and no number published without its assumptions.
+
+The site is a statically exported Next.js app. Every calculation runs in the browser. There is no database, no account system, no analytics and no cookie banner, because there is nothing to collect.
+
+**Live preview:** https://helios-vision-b77tx2-preview.freebuff.site
+
+The canonical domain is not settled yet. `NEXT_PUBLIC_SITE_URL` decides it at build time, and every canonical tag, Open Graph URL, sitemap entry and mailing list return path follows from that one value.
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [The single model](#the-single-model)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Editing content](#editing-content)
+- [Deployment](#deployment)
+- [Accessibility](#accessibility)
+- [Design system and house rules](#design-system-and-house-rules)
+- [Privacy](#privacy)
+- [Known limits](#known-limits)
+- [Checks before you push](#checks-before-you-push)
+- [Licence and contact](#licence-and-contact)
+
+---
+
+## What it does
+
+### Roof designer (`/roof-designer/`)
+
+Three ways to describe a roof, all producing the same figures:
+
+1. **From the map.** Search a UK postcode, detect building outlines from OpenStreetMap, pick your building, then draw the usable plane. Corners can be placed with the mouse or, since the keyboard pass, with a crosshair driven by the arrow keys, Shift for a longer step and Enter to drop a corner.
+2. **Type the figures.** Set the panel count, direction and pitch directly when there is no usable map.
+3. **Size a roof.** Enter the plane in metres, for example 10 m along the wall by 4 m up the slope, choose the facing and pitch, and the designer lays the modules out and draws the result to scale: roof outline, 40 cm edge margin, panel grid, dimensions and a compass arrow showing the facing. It also tells you when the other panel orientation fits more.
+
+Outputs: module count, kWp, annual generation, return per year and payback, plus the assumptions behind each one.
+
+### Solar and grant calculator (`/solar-calculator/`)
+
+Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs.
+
+### Ecosystem simulator (`/ecosystem/`)
+
+Solar, battery and EV charging modelled together across a day and a year, with a state-of-charge chart and the ability to compare scenarios. Accepts query parameters from the other tools, so a design can be carried into a fuller model.
+
+### Quote checker (`/quote-checker/`)
+
+Paste an installer quote, or load a text file, Markdown, CSV or PDF. The file is parsed in the browser with `pdfjs-dist`, and nothing is uploaded. It flags claims that fall outside the published bands: implied yield, cost per kWp, payback, grant wording and similar. Scanned image-only PDFs are not supported, because there is no OCR.
+
+### Library (`/library/`)
+
+Six sections and eleven articles covering solar, batteries, EV charging, home energy, tariffs and grants. Every article carries its sources and the date each figure was true. The library exists to explain the assumptions the tools use, not to pad out search results.
+
+---
+
+## The single model
+
+`lib/energy.ts` is the only place the numbers live. The roof designer, the calculator and the simulator all call it, so the same array entered in any of them returns the same payback. That invariant is the point of the project, and it is why `lib/ecosystem.ts` is only a re-export shim.
+
+Current standard case, all printed in the UI as assumptions:
+
+| Assumption | Value |
+| --- | --- |
+| Specific yield, due south at 35 degrees | 950 kWh per kWp per year |
+| Import rate | 24.5p per kWh |
+| Export rate | 15p per kWh |
+| Standing charge | £190 per year |
+| Installed cost | £1,150 per kWp, £2,500 minimum |
+| Battery | £750 per kWh usable |
+| Inverter surcharge | £200 per kWp |
+| Default household usage | 3,500 kWh per year |
+| System life | 25 years |
+| Carbon factor (DESNZ) | 0.13096 kg CO2e per kWh |
+| VAT after energy-saving relief | 5% |
+
+Direction and pitch scale yield away from the reference case along a stated curve. Shading is not modelled. Tariffs labelled "intelligent" or "flux" are modelled rates, not offers.
+
+Change a constant here and every tool moves together. Do not copy a number into a component.
+
+---
+
+## Tech stack
+
+- **Next.js 14.2** App Router with `output: "export"`, so the build is plain HTML, CSS, JS and assets
+- **React 18.3** and **TypeScript 5.6**
+- **Tailwind CSS 3.4** with every colour resolved through CSS variables
+- **Leaflet 1.9** with ESRI World Imagery tiles for the map
+- **pdfjs-dist 4.10** for reading PDFs in the browser
+- **Framer Motion 11** for the small amount of entrance motion, disabled under `prefers-reduced-motion`
+- **Bun** for install, dev and build (npm and pnpm work too)
+
+No server runtime, no database, no secrets at build time.
+
+---
+
+## Getting started
+
+Requirements: Git, and either Bun 1.1+ (used in development here on 1.4.2) or Node 20+.
+
+```bash
+git clone https://github.com/Hudmebac/heliossolarsite.git
+cd heliossolarsite
+bun install
+bun run dev
+```
+
+Open http://localhost:4620. The dev server is pinned to port 4620 in `package.json`.
+
+```bash
+bun run build     # static export into out/
+bun run start     # serve a production build on port 4620
+```
+
+Type check without emitting:
+
+```bash
+./node_modules/.bin/tsc --noEmit -p tsconfig.json
+```
+
+Two things worth knowing:
+
+- `next dev` and `next build` both write `.next`. Stop the dev server before building if you see stale output.
+- `/sitemap.xml` can return 500 under `next dev` on this Next version. It is generated correctly by the static export.
+
+### Canonical origin
+
+```bash
+NEXT_PUBLIC_SITE_URL=https://your-domain.example bun run build
+```
+
+Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Open Graph URLs, `robots.txt`, `sitemap.xml` and the mailing list redirect. The fallback in `lib/site.ts` is the current preview host.
+
+---
+
+## Project structure
+
+```
+.
+├── app/                      # routes, all statically exported
+│   ├── page.tsx              # home
+│   ├── roof-designer/        # map, manual and sized roof modes
+│   ├── solar-calculator/
+│   ├── ecosystem/            # solar, battery and EV simulator
+│   ├── quote-checker/
+│   ├── library/              # index, section and article routes
+│   ├── operations/           # internal board page, noindex and unlinked
+│   ├── privacy/  terms/
+│   ├── layout.tsx            # metadata, fonts, theme boot, skip link
+│   ├── globals.css           # theme tokens and base styles
+│   ├── robots.ts  sitemap.ts
+│   └── icon.svg
+├── components/               # client components for the tools and chrome
+│   ├── RoofDesigner.tsx      # modes, steps, results
+│   ├── RoofMap.tsx           # Leaflet map, drawing, panels, crosshair
+│   ├── SizedRoofPanel.tsx    # metres in, SVG plan out
+│   ├── KeyboardDraw.tsx      # crosshair pad for keyboard drawing
+│   ├── SolarCalculator.tsx
+│   ├── EcosystemSimulator.tsx
+│   ├── QuoteChecker.tsx
+│   ├── Nav.tsx  Footer.tsx  ThemeSwitcher.tsx
+│   └── Hero.tsx  Method.tsx  EthosGrid.tsx  Pillars.tsx  Tools.tsx  Reveal.tsx
+├── lib/
+│   ├── energy.ts             # THE model, single source of every figure
+│   ├── ecosystem.ts          # re-export shim, kept for imports
+│   ├── roof-design.ts        # geometry, panel placement, rectangle layout
+│   ├── roofs.ts              # Overpass detection and building outlines
+│   ├── quote-rules.ts        # quote checks and their wording
+│   ├── quote-file.ts         # text, PDF, Markdown and CSV extraction
+│   ├── library.ts            # sections, articles, sources, dates
+│   ├── theme.ts              # theme ids and the pre-paint boot script
+│   ├── focus-trap.ts         # keyboard helpers for the nav and theme popovers
+│   └── site.ts               # canonical origin and shared metadata strings
+├── public/
+│   ├── brand/                # logo and mark
+│   ├── og.png                # social card
+│   └── pdf.worker.min.mjs    # pdf.js worker, loaded on demand
+├── scripts/
+│   ├── check-contrast.mjs    # measured WCAG ratios for the theme tokens
+│   └── make-og.mjs           # regenerates the social card
+├── worker.js                 # Cloudflare Worker that serves out/
+├── deploy.json               # deployment manifest: worker plus assets
+├── next.config.mjs           # output: export, unoptimised images
+└── tailwind.config.ts        # colours mapped to theme variables
+```
+
+---
+
+## Editing content
+
+| What | Where |
+| --- | --- |
+| Articles, sources, sections | `lib/library.ts` |
+| Roof profiles, panel sizes, edge margin, gaps | `lib/roof-design.ts` |
+| Every cost, tariff and yield assumption | `lib/energy.ts` |
+| Quote rules and thresholds | `lib/quote-rules.ts` |
+| Themes and colour tokens | `app/globals.css`, `lib/theme.ts`, `components/ThemeSwitcher.tsx` |
+| Brand assets | `public/brand/`, `app/icon.svg`, `public/og.png` |
+| Site name, description, canonical origin | `lib/site.ts` |
+| Page metadata | the `metadata` export in each route |
+
+House rules for copy:
+
+- Use pounds, with the symbol, and state the period: "£4,950", "£98 a year".
+- No em dashes. Use a hyphen, a comma or a full stop.
+- Do not publish a statistic without a dated source and the assumption behind it.
+- Do not present a modelled figure as a quote, an offer or a forecast.
+
+---
+
+## Deployment
+
+`bun run build` writes a complete static site to `out/`. Any static host can serve it, but the repository ships a Cloudflare Workers manifest for the current host:
+
+- `deploy.json` lists `worker.js` and `out/` as the asset directory.
+- `worker.js` serves `env.ASSETS` and forces HTML to revalidate, so a new deployment never leaves a stale page at the edge. Hashed assets keep their long cache.
+
+The site is currently published through Freebuff Sites as a preview environment. To move to a domain, set `NEXT_PUBLIC_SITE_URL`, rebuild, deploy, and confirm that canonicals, `robots.txt` and `sitemap.xml` all show the new origin.
+
+Routes are static: the home page, four tools, library index, six section pages, eleven article pages, privacy and terms. The operations page is deliberately unlinked, excluded from the sitemap and marked `noindex`, but a static host still serves it to anyone who knows the URL.
+
+---
+
+## Accessibility
+
+Implemented and checked in a browser:
+
+- A "Skip to main content" link as the first tab stop, with `id="main"` and `tabIndex={-1}` on every page's main landmark.
+- Mobile menu and theme menu move focus in on open, keep Tab inside, close on Escape and return focus to the control that opened them. The mobile menu also closes on navigation.
+- Keyboard drawing for the roof: a crosshair pad below the map, arrow keys at 0.5 m or 2 m with Shift, Enter to add a corner, plus buttons for every move, finish, undo and stop. The map pans only when the crosshair nears an edge.
+- Live regions for the designer's corner count and area, quote checker file state and errors, mailing list submit state, and a `role="alert"` for detection and form errors.
+- Form errors are associated with their fields and announced. The mailing list submit reports sending, success and failure in place.
+- Reduced motion is honoured, focus outlines are visible in every theme, and interactive targets are at least 44px.
+- Contrast is measured, not eyeballed: `node scripts/check-contrast.mjs` prints the ratios for text, muted text, accents and dark blocks.
+
+Checked at 200% zoom by reflow at 720 CSS pixels, and at 320 pixels: no horizontal overflow on the home page, roof designer, calculator or a library article. The only elements wider than the viewport are map tiles inside their clipping container.
+
+Known gaps: no screen reader pass has been run with NVDA or VoiceOver, the map itself is still pointer-first for sighted exploration, and the theme popovers are traps rather than full modal dialogs.
+
+---
+
+## Design system and house rules
+
+Brutalist minimalism: square edges, thin rules, generous white space, serif headings over a sans body, one gold accent, and colour used for meaning rather than decoration.
+
+Every colour resolves through tokens, which is why a theme is a block of numbers rather than a fork of the components:
+
+```
+--helios-ink, --helios-paper, --helios-surface, --helios-accent, --helios-accent-text
+```
+
+Six themes ship: Helios (default, black and gold on soft grey), Light, Dark, Accessibility (larger type, stronger borders, underlined links), Future and Ember. The choice is stored under `helios-theme` and applied before first paint by a small script in `lib/theme.ts`, so there is no flash.
+
+Default theme values: paper `231 231 231`, surface `247 247 247`, ink `10 10 10`, accent `212 175 55`. Body text measures 16:1 on paper, muted text 4.9:1, accent text 4.7:1.
+
+---
+
+## Privacy
+
+- No analytics, no tracking pixels, no cookies, no accounts.
+- Uploaded quote files are read in the browser and never sent anywhere.
+- The mailing list is the only place personal data is entered. It is delivered by FormSubmit to a mailbox, as stated on `/privacy/`, and the form still works without JavaScript.
+- Theme preference is the only thing stored on the device, in `localStorage`.
+
+---
+
+## Known limits
+
+- Figures are arithmetic on published assumptions, not a quote. Prices, tariffs and installers vary by region and roof.
+- Shading, soiling, snow and inverter clipping are not modelled in the designer.
+- Building outlines come from OpenStreetMap volunteers, not a survey.
+- Scanned PDFs cannot be read, because there is no OCR.
+- Named smart tariffs are modelled rates taken from published unit rates, not live offers.
+- Nothing here is financial advice.
+
+---
+
+## Checks before you push
+
+```bash
+./node_modules/.bin/tsc --noEmit -p tsconfig.json
+bun run build
+node scripts/check-contrast.mjs
+```
+
+There is no automated test suite yet. The shared-model invariant, the rectangle layout and the contrast tokens are the first things worth covering when one is added. Until then, a change to `lib/energy.ts` should be checked in all three tools with the same inputs.
+
+---
+
+## Licence and contact
+
+No licence is granted. The repository is public so the work can be read and checked, not so it can be reused or redeployed. Ask before copying substantial parts.
+
+Contact: heliosheggie@gmail.com

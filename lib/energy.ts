@@ -1,0 +1,484 @@
+// The single energy model.
+//
+// The roof designer, the solar calculator and the ecosystem simulator all read
+// their assumptions from this file and run this same half-hourly simulation.
+// That is deliberate: one array must produce one payback, whichever page it is
+// entered on. Change a number here and every tool moves together.
+//
+// Honesty constraints, matching the rest of the site:
+// - Every constant below is printed in the UI as an assumption.
+// - Nothing here is a quote, a market statistic or a forecast of prices.
+// - The named smart tariffs are modelled rates, labelled as such, not offers.
+
+export type Season = "winter" | "spring" | "summer" | "autumn";
+export type TariffId = "standard" | "intelligent" | "flux";
+
+export const ENERGY = {
+  // kWh per kWp per year, due south at 35 degrees pitch.
+  specificYield: 950,
+  // kWh per square metre per day. The calculator's default, and the reference
+  // that the irradiance slider scales against.
+  referenceIrradiance: 2.8,
+  // The standard-variable case used by every tool unless a tariff is chosen.
+  importRateP: 24.5,
+  exportRateP: 15,
+  standingChargePerYear: 190,
+  // Installed cost before any grant or VAT treatment.
+  costPerKwp: 1150,
+  minimumCost: 2500,
+  batteryCostPerKwh: 750,
+  inverterSurchargePerKwp: 200,
+  batteryRoundTrip: 0.9,
+  batteryUsableShare: 0.9,
+  evKwhPerMile: 0.3,
+  evChargeRateKw: 7.4,
+  // Used by the roof designer, which has no usage input of its own.
+  defaultAnnualUsage: 3500,
+  lifetimeYears: 25,
+  // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
+  carbonFactor: 0.13096,
+  vatAfterRelief: 0.05,
+} as const;
+
+// ---------- orientation and local sun ----------
+
+// Deviation from due south costs yield along a cosine curve that runs from 1.00
+// due south to a 0.55 floor due north, so east, north-east and north stay
+// ordered instead of collapsing onto one value.
+export function azimuthFactor(azimuth: number): number {
+  const deviation = Math.abs(((((azimuth - 180) % 360) + 540) % 360) - 180);
+  return 0.55 + 0.45 * ((Math.cos((deviation * Math.PI) / 180) + 1) / 2);
+}
+
+export function pitchFactor(pitch: number): number {
+  return 0.72 + 0.28 * Math.max(0, Math.cos(((pitch - 35) * Math.PI) / 180));
+}
+
+// Everything that scales the array's output away from the south, 35 degree,
+// reference-irradiance case the specific yield is stated for.
+export function siteFactor(input: {
+  azimuth?: number;
+  pitch?: number;
+  irradiance?: number;
+}): number {
+  const azimuth = input.azimuth ?? 180;
+  const pitch = input.pitch ?? 35;
+  const irradiance = input.irradiance ?? ENERGY.referenceIrradiance;
+  return (
+    azimuthFactor(azimuth) *
+    pitchFactor(pitch) *
+    (Math.max(0, irradiance) / ENERGY.referenceIrradiance)
+  );
+}
+
+// ---------- tariffs ----------
+
+export type Tariff = {
+  id: TariffId;
+  label: string;
+  blurb: string;
+  cheapWindows: { start: number; end: number }[];
+  cheapRateP: number;
+  dayRateP: number;
+  peakWindows: { start: number; end: number }[];
+  peakRateP: number;
+  exportRateP: number;
+};
+
+export const TARIFFS: Tariff[] = [
+  {
+    id: "standard",
+    label: "Standard variable",
+    blurb: "One flat rate all day at the shared assumption, with a 15p export rate. The baseline case.",
+    cheapWindows: [],
+    cheapRateP: ENERGY.importRateP,
+    dayRateP: ENERGY.importRateP,
+    peakWindows: [],
+    peakRateP: ENERGY.importRateP,
+    exportRateP: ENERGY.exportRateP,
+  },
+  {
+    id: "intelligent",
+    label: "Cheap overnight window",
+    blurb: "A modelled six-hour overnight window at 7.5p, with the rest of the day near the flat rate.",
+    cheapWindows: [{ start: 23.5, end: 5.5 }],
+    cheapRateP: 7.5,
+    dayRateP: 26.5,
+    peakWindows: [],
+    peakRateP: 26.5,
+    exportRateP: ENERGY.exportRateP,
+  },
+  {
+    id: "flux",
+    label: "Three-window smart tariff",
+    blurb: "A modelled tariff with a cheap early-morning window and a higher evening peak rate.",
+    cheapWindows: [{ start: 2, end: 5 }],
+    cheapRateP: 14,
+    dayRateP: 26,
+    peakWindows: [{ start: 16, end: 19 }],
+    peakRateP: 36,
+    exportRateP: ENERGY.exportRateP,
+  },
+];
+
+export const DEFAULT_TARIFF: TariffId = "standard";
+
+export function tariffById(id: TariffId): Tariff {
+  return TARIFFS.find((candidate) => candidate.id === id) ?? TARIFFS[0];
+}
+
+export const BATTERY_SIZES = [0, 2, 5, 9.5, 15, 20];
+
+// ---------- the half-hourly model ----------
+
+const SLOTS = 48;
+
+const SEASON_SPEC: Record<Season, { sunrise: number; sunset: number; peak: number; weight: number }> = {
+  winter: { sunrise: 8.1, sunset: 16.2, peak: 0.42, weight: 90 },
+  spring: { sunrise: 6.0, sunset: 20.0, peak: 0.72, weight: 92 },
+  summer: { sunrise: 4.8, sunset: 21.3, peak: 0.78, weight: 92 },
+  autumn: { sunrise: 7.4, sunset: 18.4, peak: 0.5, weight: 91 },
+};
+
+export const SEASONS: Season[] = ["winter", "spring", "summer", "autumn"];
+
+export const SEASON_LABELS: Record<Season, string> = {
+  winter: "January",
+  spring: "April",
+  summer: "July",
+  autumn: "October",
+};
+
+// Fraction of rated kWp produced at a given half hour, before calibration.
+function rawSolar(season: Season, slot: number): number {
+  const hour = slot / 2;
+  const spec = SEASON_SPEC[season];
+  if (hour < spec.sunrise || hour > spec.sunset) return 0;
+  const through = (hour - spec.sunrise) / (spec.sunset - spec.sunrise);
+  return spec.peak * Math.pow(Math.sin(Math.PI * through), 1.4);
+}
+
+// Calibrated so a 1 kWp array yields exactly the stated specific yield a year,
+// which is why every tool agrees on generation.
+const SOLAR_CALIBRATION = (() => {
+  let rawPerKwp = 0;
+  for (const season of SEASONS) {
+    let day = 0;
+    for (let slot = 0; slot < SLOTS; slot += 1) day += rawSolar(season, slot) * 0.5;
+    rawPerKwp += day * SEASON_SPEC[season].weight;
+  }
+  return ENERGY.specificYield / rawPerKwp;
+})();
+
+// Household shape: low overnight, a morning peak, a smaller midday bump and a
+// heavy evening peak. Weights sum to 1 across the day.
+const LOAD_WEIGHTS = (() => {
+  const shape: number[] = [];
+  for (let slot = 0; slot < SLOTS; slot += 1) {
+    const hour = slot / 2;
+    const morning = Math.exp(-Math.pow((hour - 7.5) / 1.6, 2)) * 0.9;
+    const evening = Math.exp(-Math.pow((hour - 19) / 2.2, 2)) * 1.1;
+    const midday = Math.exp(-Math.pow((hour - 13) / 4, 2)) * 0.25;
+    shape.push(0.45 + morning + evening + midday);
+  }
+  const total = shape.reduce((sum, value) => sum + value, 0);
+  return shape.map((value) => value / total);
+})();
+
+function inWindow(hour: number, windows: { start: number; end: number }[]): boolean {
+  return windows.some(({ start, end }) =>
+    start <= end ? hour >= start && hour < end : hour >= start || hour < end,
+  );
+}
+
+export function rateAt(tariff: Tariff, slot: number): number {
+  const hour = slot / 2 + 0.25;
+  if (inWindow(hour, tariff.cheapWindows)) return tariff.cheapRateP;
+  if (inWindow(hour, tariff.peakWindows)) return tariff.peakRateP;
+  return tariff.dayRateP;
+}
+
+export type SimulationInput = {
+  kwp: number;
+  batteryKwh: number;
+  annualUsageKwh: number;
+  evKwhPerDay: number;
+  tariffId: TariffId;
+  // The same inputs the other tools collect, so one array behaves the same way.
+  azimuth?: number;
+  pitch?: number;
+  irradiance?: number;
+};
+
+export type DaySlot = {
+  slot: number;
+  solarKw: number;
+  loadKw: number;
+  socPct: number;
+  priceP: number;
+};
+
+export type DayResult = {
+  slots: DaySlot[];
+  solarKwh: number;
+  loadKwh: number;
+  importKwh: number;
+  exportKwh: number;
+  cost: number;
+};
+
+function planEv(input: SimulationInput, tariff: Tariff): number[] {
+  const plan = new Array<number>(SLOTS).fill(0);
+  if (input.evKwhPerDay <= 0) return plan;
+
+  const perSlotCap = ENERGY.evChargeRateKw * 0.5;
+  let remaining = input.evKwhPerDay;
+
+  // Cheapest window first, then the remaining overnight hours.
+  const windows = tariff.cheapWindows.length ? tariff.cheapWindows : [{ start: 23, end: 7 }];
+
+  for (const window of windows) {
+    for (let slot = 0; slot < SLOTS && remaining > 0; slot += 1) {
+      const hour = slot / 2 + 0.25;
+      if (!inWindow(hour, [window])) continue;
+      const charge = Math.min(perSlotCap, remaining);
+      plan[slot] += charge;
+      remaining -= charge;
+    }
+  }
+
+  if (remaining > 0) {
+    for (let slot = 0; slot < SLOTS && remaining > 0; slot += 1) {
+      const hour = slot / 2 + 0.25;
+      if (hour < 23 && hour > 7) continue;
+      const charge = Math.min(perSlotCap, remaining);
+      plan[slot] += charge;
+      remaining -= charge;
+    }
+  }
+
+  return plan;
+}
+
+export function simulateDay(input: SimulationInput, season: Season): DayResult {
+  const tariff = tariffById(input.tariffId);
+  const efficiency = Math.sqrt(ENERGY.batteryRoundTrip);
+  const usableKwh = input.batteryKwh * ENERGY.batteryUsableShare;
+  const maxRateKwhPerSlot = Math.max(1.8, Math.min(5, input.batteryKwh * 0.4)) * 0.5;
+
+  const solarScale = SOLAR_CALIBRATION * Math.max(0, input.kwp) * siteFactor(input);
+  const dailyHouseholdKwh = input.annualUsageKwh / 365;
+  const evPlan = planEv(input, tariff);
+
+  let soc = usableKwh * 0.2;
+  let result: DayResult | null = null;
+
+  // Two passes so the battery starts the day where it ended, instead of at an
+  // arbitrary state of charge.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const slots: DaySlot[] = [];
+    let solarKwh = 0;
+    let loadKwh = 0;
+    let importKwh = 0;
+    let exportKwh = 0;
+    let cost = 0;
+
+    for (let slot = 0; slot < SLOTS; slot += 1) {
+      const solarKwhSlot = rawSolar(season, slot) * solarScale * 0.5;
+      const loadKwhSlot = LOAD_WEIGHTS[slot] * dailyHouseholdKwh + evPlan[slot];
+      const price = rateAt(tariff, slot);
+
+      const net = solarKwhSlot - loadKwhSlot;
+      let importSlot = 0;
+      let exportSlot = 0;
+
+      if (net > 0) {
+        const room = (usableKwh - soc) / efficiency;
+        const charge = Math.min(net, room, maxRateKwhPerSlot);
+        soc += charge * efficiency;
+        exportSlot = net - charge;
+      } else {
+        const deficit = -net;
+        // Grid charging only pays when the price now is below the day rate, so
+        // a flat tariff never charges a battery from the grid at a loss.
+        const cheap = price < tariff.dayRateP;
+
+        if (cheap && soc < usableKwh * 0.9) {
+          const room = (usableKwh * 0.9 - soc) / efficiency;
+          const charge = Math.min(room, maxRateKwhPerSlot);
+          soc += charge * efficiency;
+          importSlot = deficit + charge;
+        } else {
+          const discharge = Math.min(deficit, soc * efficiency, maxRateKwhPerSlot);
+          soc -= discharge / efficiency;
+          importSlot = deficit - discharge;
+        }
+      }
+
+      importKwh += importSlot;
+      exportKwh += exportSlot;
+      solarKwh += solarKwhSlot;
+      loadKwh += loadKwhSlot;
+      cost += (importSlot * price - exportSlot * tariff.exportRateP) / 100;
+
+      slots.push({
+        slot,
+        solarKw: solarKwhSlot * 2,
+        loadKw: loadKwhSlot * 2,
+        socPct: usableKwh > 0 ? Math.max(0, Math.min(100, (soc / usableKwh) * 100)) : 0,
+        priceP: price,
+      });
+    }
+
+    result = { slots, solarKwh, loadKwh, importKwh, exportKwh, cost };
+  }
+
+  return result as DayResult;
+}
+
+export type YearResult = {
+  generationKwh: number;
+  loadKwh: number;
+  importKwh: number;
+  exportKwh: number;
+  bill: number;
+  baselineBill: number;
+  savings: number;
+  dropPct: number;
+  selfConsumptionPct: number;
+  selfSufficiencyPct: number;
+};
+
+export function simulateYear(input: SimulationInput): YearResult {
+  let generationKwh = 0;
+  let loadKwh = 0;
+  let importKwh = 0;
+  let exportKwh = 0;
+  let runningBill = 0;
+
+  for (const season of SEASONS) {
+    const day = simulateDay(input, season);
+    const weight = SEASON_SPEC[season].weight;
+    generationKwh += day.solarKwh * weight;
+    loadKwh += day.loadKwh * weight;
+    importKwh += day.importKwh * weight;
+    exportKwh += day.exportKwh * weight;
+    runningBill += day.cost * weight;
+  }
+
+  // Standing charges land on both sides, so the saving is unaffected but the
+  // bill stays a bill rather than an abstract net figure.
+  const standing = ENERGY.standingChargePerYear;
+  const bill = runningBill + standing;
+  const baselineBill =
+    ((input.annualUsageKwh + input.evKwhPerDay * 365) * ENERGY.importRateP) / 100 + standing;
+
+  const savings = baselineBill - bill;
+
+  return {
+    generationKwh,
+    loadKwh,
+    importKwh,
+    exportKwh,
+    bill,
+    baselineBill,
+    savings,
+    dropPct: baselineBill > 0 ? (savings / baselineBill) * 100 : 0,
+    selfConsumptionPct: generationKwh > 0 ? ((generationKwh - exportKwh) / generationKwh) * 100 : 0,
+    selfSufficiencyPct: loadKwh > 0 ? (1 - importKwh / loadKwh) * 100 : 0,
+  };
+}
+
+export type BatteryOption = { kwh: number; savings: number; bill: number };
+
+export function batterySweep(input: SimulationInput): BatteryOption[] {
+  return BATTERY_SIZES.map((kwh) => {
+    const year = simulateYear({ ...input, batteryKwh: kwh });
+    return { kwh, savings: year.savings, bill: year.bill };
+  });
+}
+
+// The smallest battery that lands within a small margin of the best annual
+// saving. Bigger cells keep the headline number flat while adding capital cost.
+export function recommendedBattery(options: BatteryOption[]): BatteryOption {
+  const best = options.reduce((winner, option) => (option.savings > winner.savings ? option : winner));
+  const withBattery = options.filter((option) => option.kwh > 0);
+  const smallest = withBattery.reduce(
+    (winner, option) =>
+      option.savings >= best.savings - 25 && option.kwh < winner.kwh ? option : winner,
+    best.kwh > 0 ? best : options[0],
+  );
+  return smallest;
+}
+
+// ---------- money ----------
+
+const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+
+export const roundKwh = (value: number) => Math.round(value / 10) * 10;
+
+export type SystemCost = {
+  panelCost: number;
+  batteryCost: number;
+  inverterExtra: number;
+  total: number;
+};
+
+export function systemCost(input: {
+  kwp: number;
+  batteryKwh?: number;
+  inverterKwp?: number;
+}): SystemCost {
+  const kwp = Math.max(0, input.kwp);
+  const batteryKwh = Math.max(0, input.batteryKwh ?? 0);
+  const inverterKwp = Math.max(kwp, input.inverterKwp ?? kwp);
+
+  const panelCost = Math.max(ENERGY.minimumCost, roundTo(kwp * ENERGY.costPerKwp, 50));
+  const batteryCost = roundTo(batteryKwh * ENERGY.batteryCostPerKwh, 50);
+  const inverterExtra = roundTo((inverterKwp - kwp) * ENERGY.inverterSurchargePerKwp, 50);
+
+  return { panelCost, batteryCost, inverterExtra, total: panelCost + batteryCost + inverterExtra };
+}
+
+export type SystemModel = {
+  cost: SystemCost;
+  year: YearResult;
+  annualSaving: number;
+  paybackYears: number;
+  returnPct: number;
+};
+
+// The one entry point every tool uses. Same inputs in, same numbers out.
+export function modelSystem(input: {
+  kwp: number;
+  batteryKwh?: number;
+  inverterKwp?: number;
+  annualUsageKwh?: number;
+  evKwhPerDay?: number;
+  tariffId?: TariffId;
+  azimuth?: number;
+  pitch?: number;
+  irradiance?: number;
+}): SystemModel {
+  const year = simulateYear({
+    kwp: input.kwp,
+    batteryKwh: input.batteryKwh ?? 0,
+    annualUsageKwh: input.annualUsageKwh ?? ENERGY.defaultAnnualUsage,
+    evKwhPerDay: input.evKwhPerDay ?? 0,
+    tariffId: input.tariffId ?? DEFAULT_TARIFF,
+    azimuth: input.azimuth,
+    pitch: input.pitch,
+    irradiance: input.irradiance,
+  });
+
+  const cost = systemCost(input);
+  const annualSaving = Math.max(0, Math.round(year.savings));
+
+  return {
+    cost,
+    year,
+    annualSaving,
+    paybackYears: annualSaving > 0 ? cost.total / annualSaving : 0,
+    returnPct: cost.total > 0 ? (annualSaving / cost.total) * 100 : 0,
+  };
+}

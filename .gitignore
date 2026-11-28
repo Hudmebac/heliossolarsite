@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+*.log
+
+# Local environment. Nothing here is needed to build the static site.
+.env
+.env.local
+.env.*.local

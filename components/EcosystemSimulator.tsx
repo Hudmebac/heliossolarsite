@@ -1,0 +1,652 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BATTERY_SIZES,
+  ENERGY,
+  SEASONS,
+  SEASON_LABELS,
+  TARIFFS,
+  batterySweep,
+  recommendedBattery,
+  simulateDay,
+  simulateYear,
+  systemCost,
+  type Season,
+  type TariffId,
+} from "@/lib/energy";
+
+const gbp = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "GBP",
+  maximumFractionDigits: 0,
+});
+const number = new Intl.NumberFormat("en-GB");
+
+const USAGE_OPTIONS = [
+  { kwh: 1800, label: "1,800 kWh - small flat, one occupant" },
+  { kwh: 2000, label: "2,000 kWh - small flat" },
+  { kwh: 2900, label: "2,900 kWh - typical flat" },
+  { kwh: 3500, label: "3,500 kWh - the shared default" },
+  { kwh: 4300, label: "4,300 kWh - typical house" },
+  { kwh: 5800, label: "5,800 kWh - larger home" },
+];
+
+function ProfileChart({ season, input }: { season: Season; input: Parameters<typeof simulateDay>[0] }) {
+  const day = useMemo(() => simulateDay(input, season), [input, season]);
+
+  const width = 720;
+  const height = 240;
+  const padL = 36;
+  const padR = 38;
+  const padT = 16;
+  const padB = 28;
+
+  const peakKw = Math.max(
+    0.5,
+    ...day.slots.map((slot) => Math.max(slot.solarKw, slot.loadKw)),
+  );
+  const x = (index: number) => padL + (index / (day.slots.length - 1)) * (width - padL - padR);
+  const yKw = (value: number) => padT + (1 - value / peakKw) * (height - padT - padB);
+  const ySoc = (value: number) => padT + (1 - value / 100) * (height - padT - padB);
+  const base = height - padB;
+
+  const solarPath =
+    `M ${x(0)} ${base} ` +
+    day.slots.map((slot, index) => `L ${x(index).toFixed(1)} ${yKw(slot.solarKw).toFixed(1)}`).join(" ") +
+    ` L ${x(day.slots.length - 1)} ${base} Z`;
+
+  const loadPath = day.slots
+    .map((slot, index) => `${index === 0 ? "M" : "L"} ${x(index).toFixed(1)} ${yKw(slot.loadKw).toFixed(1)}`)
+    .join(" ");
+
+  const socPath = day.slots
+    .map((slot, index) => `${index === 0 ? "M" : "L"} ${x(index).toFixed(1)} ${ySoc(slot.socPct).toFixed(1)}`)
+    .join(" ");
+
+  const hourLabels = [0, 6, 12, 18, 24, 30, 36, 42, 47];
+
+  return (
+    <figure className="mt-4">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-auto w-full"
+        role="img"
+        aria-label={`${SEASON_LABELS[season]} profile. Peak solar ${peakKw.toFixed(
+          1,
+        )} kilowatts, ${Math.round(day.solarKwh)} kilowatt hours generated, ${Math.round(
+          day.loadKwh,
+        )} kilowatt hours used.`}
+      >
+        <line className="chart-axis" x1={padL} y1={base} x2={width - padR} y2={base} />
+        {[0, 0.5, 1].map((fraction) => (
+          <line
+            key={fraction}
+            className="chart-grid"
+            x1={padL}
+            y1={yKw(peakKw * fraction)}
+            x2={width - padR}
+            y2={yKw(peakKw * fraction)}
+          />
+        ))}
+
+        <path className="chart-solar" d={solarPath} strokeWidth="1.5" />
+        <path className="chart-load" d={loadPath} fill="none" strokeWidth="2" />
+        <path className="chart-soc" d={socPath} fill="none" strokeWidth="1.5" strokeDasharray="4 3" />
+
+        {hourLabels.map((slot) => (
+          <text
+            key={slot}
+            x={x(slot)}
+            y={height - 8}
+            textAnchor="middle"
+            fontSize="9"
+            className="chart-label"
+          >
+            {`${String(Math.floor(slot / 2)).padStart(2, "0")}:00`}
+          </text>
+        ))}
+
+        <text x="4" y={yKw(peakKw) + 4} fontSize="9" className="chart-label">
+          {peakKw.toFixed(1)} kW
+        </text>
+        <text x="4" y={base} fontSize="9" className="chart-label">
+          0
+        </text>
+        <text x={width - padR + 4} y={ySoc(100) + 4} fontSize="9" className="chart-soc-label">
+          100%
+        </text>
+        <text x={width - padR + 4} y={base} fontSize="9" className="chart-soc-label">
+          0%
+        </text>
+      </svg>
+
+      <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-helios-dark/70">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-2 w-3 bg-helios-gold/60" /> Solar
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-0.5 w-3 bg-helios-dark" /> Home and EV load
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="h-0.5 w-3 border-t border-dashed border-emerald-700" /> Battery
+          state of charge
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+export default function EcosystemSimulator() {
+  const [kwp, setKwp] = useState(4.3);
+  const [azimuth, setAzimuth] = useState(180);
+  const [pitch, setPitch] = useState(35);
+  const [batteryKwh, setBatteryKwh] = useState(9.5);
+  const [annualUsageKwh, setAnnualUsageKwh] = useState(2000);
+  const [evOn, setEvOn] = useState(true);
+  const [evKwhPerDay, setEvKwhPerDay] = useState(7);
+  // The standard tariff is the shared assumption the other two tools use.
+  const [tariffId, setTariffId] = useState<TariffId>("standard");
+  const [season, setSeason] = useState<Season>("winter");
+
+  // The roof designer and the calculator hand over the array, its direction and
+  // its pitch, so this page models the same system rather than a new one.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const incomingKwp = Number(params.get("kwp"));
+    if (Number.isFinite(incomingKwp) && incomingKwp > 0 && incomingKwp <= 12) setKwp(incomingKwp);
+    const incomingAzimuth = Number(params.get("azimuth"));
+    if (Number.isFinite(incomingAzimuth)) {
+      setAzimuth(Math.min(359, Math.max(0, Math.round(incomingAzimuth))));
+    }
+    const incomingPitch = Number(params.get("pitch"));
+    if (Number.isFinite(incomingPitch)) {
+      setPitch(Math.min(60, Math.max(0, Math.round(incomingPitch))));
+    }
+    const incomingUsage = Number(params.get("usage"));
+    if (USAGE_OPTIONS.some((option) => option.kwh === incomingUsage)) setAnnualUsageKwh(incomingUsage);
+  }, []);
+
+  const input = useMemo(
+    () => ({
+      kwp,
+      batteryKwh,
+      annualUsageKwh,
+      evKwhPerDay: evOn ? evKwhPerDay : 0,
+      tariffId,
+      azimuth,
+      pitch,
+    }),
+    [kwp, batteryKwh, annualUsageKwh, evOn, evKwhPerDay, tariffId, azimuth, pitch],
+  );
+
+  const year = useMemo(() => simulateYear(input), [input]);
+  const sweep = useMemo(() => batterySweep({ ...input, batteryKwh: 0 }), [input]);
+  const recommended = useMemo(() => recommendedBattery(sweep), [sweep]);
+  const selected = sweep.find((option) => option.kwh === batteryKwh);
+  const withoutBattery = sweep.find((option) => option.kwh === 0);
+  const batteryCost = batteryKwh * ENERGY.batteryCostPerKwh;
+  const batteryGain = selected && withoutBattery ? selected.savings - withoutBattery.savings : 0;
+  const batteryPayback = batteryGain > 0 ? batteryCost / batteryGain : 0;
+
+  const tariff = TARIFFS.find((candidate) => candidate.id === tariffId) ?? TARIFFS[0];
+  const dropPct = Math.min(100, Math.round(year.dropPct));
+  const hardware = systemCost({ kwp, batteryKwh });
+  // Divide by the rounded saving, which is the figure printed, so this payback
+  // reads the same as the one on the calculator and the roof designer.
+  const roundedSaving = Math.round(year.savings);
+  const systemPayback = roundedSaving > 0 ? hardware.total / roundedSaving : 0;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="space-y-6 lg:order-2">
+        <dl className="grid grid-cols-2 gap-px border border-helios-dark/10 bg-helios-dark/10 sm:grid-cols-4">
+          <div className="bg-helios-surface p-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
+              Self-consumption
+            </dt>
+            <dd className="mt-1 font-serif text-2xl">{year.selfConsumptionPct.toFixed(1)}%</dd>
+          </div>
+          <div className="bg-helios-surface p-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
+              Self-sufficiency
+            </dt>
+            <dd className="mt-1 font-serif text-2xl">{year.selfSufficiencyPct.toFixed(1)}%</dd>
+          </div>
+          <div className="bg-helios-surface p-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
+              Bill drop
+            </dt>
+            <dd className="mt-1 font-serif text-2xl">{dropPct}%</dd>
+          </div>
+          <div className="bg-helios-surface p-4">
+            <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
+              Annual saving
+            </dt>
+            <dd className="mt-1 font-serif text-2xl">{gbp.format(year.savings)}</dd>
+          </div>
+        </dl>
+
+        <p role="status" aria-live="polite" className="sr-only">
+          {`Annual bill ${gbp.format(year.bill)}, down from ${gbp.format(
+            year.baselineBill,
+          )}. Self-consumption ${year.selfConsumptionPct.toFixed(1)} per cent, self-sufficiency ${year.selfSufficiencyPct.toFixed(
+            1,
+          )} per cent.`}
+        </p>
+
+        <section aria-labelledby="profile-heading" className="border border-helios-dark/10 bg-helios-surface p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="profile-heading" className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60">
+              24-hour energy profile
+            </h2>
+            <p className="text-xs text-helios-dark/60">{tariff.label} simulation</p>
+          </div>
+
+          <div role="group" aria-label="Month" className="mt-3 flex flex-wrap gap-1.5">
+            {SEASONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setSeason(option)}
+                aria-pressed={option === season}
+                className={`min-h-[40px] border px-3 text-xs transition ${
+                  option === season
+                    ? "border-helios-dark bg-helios-dark text-helios-slate"
+                    : "border-helios-dark/15 text-helios-dark/70 hover:border-helios-gold"
+                }`}
+              >
+                {SEASON_LABELS[option]}
+              </button>
+            ))}
+          </div>
+
+          <ProfileChart season={season} input={input} />
+        </section>
+
+        <section aria-labelledby="bottom-line" className="border border-helios-dark/10 bg-helios-dark p-5 text-helios-slate sm:p-6">
+          <h2 id="bottom-line" className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-gold">
+            The bottom line
+          </h2>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-helios-slate/85">
+            With {kwp.toFixed(1)} kWp of solar
+            {batteryKwh > 0 ? ` and a ${batteryKwh} kWh battery` : ", no battery"}
+            {evOn ? " plus an EV" : ""} on {tariff.label}, the model puts your annual bill at{" "}
+            <strong className="text-helios-slate">{gbp.format(year.bill)}</strong>, down from{" "}
+            {gbp.format(year.baselineBill)} on the standard rate. That is{" "}
+            {gbp.format(year.savings)} a year, or {dropPct}%.
+          </p>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-helios-slate/85">
+            The array and battery cost about{" "}
+            <strong className="text-helios-slate">{gbp.format(hardware.total)}</strong> at the shared
+            assumptions, so that saving repays them in about{" "}
+            <strong className="text-helios-slate">
+              {systemPayback > 0 ? `${systemPayback.toFixed(1)} years` : "never, at this saving"}
+            </strong>
+            . EV charging moves the saving without adding to that cost, so treat this as the best case.
+          </p>
+          {year.bill <= 0 && (
+            <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-gold">
+              Export income and cheap-rate imports cover the standing charge here, so the bill lands at
+              or below zero. That depends on a supplier allowing a 15p export rate alongside a 7.5p
+              import window, and most apply fair-use limits. Treat it as the best case, not the norm.
+            </p>
+          )}
+          <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-slate/60">
+            Modelled from your inputs, not a quote. The array is modelled at {azimuth}° facing and{" "}
+            {pitch}° pitch, with standing charges included and no shading, roof constraints or price
+            changes.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href="/solar-calculator/"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-helios-slate/30 px-5 text-sm font-medium transition hover:border-helios-gold hover:text-helios-gold"
+            >
+              Size the array and price it
+            </Link>
+            <Link
+              href="/quote-checker/"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-helios-slate/30 px-5 text-sm font-medium transition hover:border-helios-gold hover:text-helios-gold"
+            >
+              Check the quotes you are given
+            </Link>
+          </div>
+        </section>
+
+        <section aria-labelledby="battery-heading" className="border border-helios-dark/10 bg-helios-surface p-4 sm:p-5">
+          <h2 id="battery-heading" className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60">
+            Optimal balance
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
+            {recommended.kwh > 0 ? (
+              <>
+                At {kwp.toFixed(1)} kWp and{" "}
+                {number.format(annualUsageKwh + (evOn ? evKwhPerDay * 365 : 0))} kWh a year, the model finds
+                the best annual saving at {recommended.kwh} kWh of storage, or {gbp.format(recommended.savings)}{" "}
+                a year. Larger cells move the bill almost nothing and add capital cost.
+              </>
+            ) : (
+              <>At this usage, storage does not change the annual figure enough to matter. The array alone does the work.</>
+            )}
+          </p>
+
+          <table className="mt-4 w-full border-collapse text-xs">
+            <caption className="sr-only">Annual saving by battery size</caption>
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-wider text-helios-dark/60">
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Battery</th>
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Annual bill</th>
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Saving</th>
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Payback</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sweep.map((option) => {
+                const cost = option.kwh * ENERGY.batteryCostPerKwh;
+                const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
+                const payback = option.kwh > 0 && gain > 0 ? cost / gain : 0;
+                return (
+                  <tr key={option.kwh} className={option.kwh === batteryKwh ? "bg-helios-gold/10" : ""}>
+                    <th scope="row" className="border-b border-helios-dark/5 py-2 text-left font-medium">
+                      {option.kwh === 0 ? "None" : `${option.kwh} kWh`}
+                      {option.kwh === recommended.kwh && option.kwh > 0 ? (
+                        <span className="ml-2 rounded-full bg-helios-gold/25 px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                          Best
+                        </span>
+                      ) : null}
+                    </th>
+                    <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.bill)}</td>
+                    <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.savings)}</td>
+                    <td className="border-b border-helios-dark/5 py-2">
+                      {option.kwh === 0 ? "-" : payback > 0 ? `${payback.toFixed(0)} yrs` : "never"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <p className="mt-3 text-xs leading-relaxed text-helios-dark/60">
+            Battery payback is the extra annual saving over having no battery, against{" "}
+            {gbp.format(ENERGY.batteryCostPerKwh)} per kWh installed. A battery is bought
+            for backup and independence as much as for payback.
+            {batteryKwh > 0 && batteryPayback > 0
+              ? ` Your ${batteryKwh} kWh selection repays in about ${batteryPayback.toFixed(0)} years on savings alone.`
+              : ""}
+          </p>
+        </section>
+
+        <details className="border border-helios-dark/10 bg-helios-surface p-4 text-xs text-helios-dark/70 sm:p-5">
+          <summary className="cursor-pointer font-medium text-helios-dark">
+            How this model works
+          </summary>
+          <ul className="mt-3 space-y-1.5">
+            <li>
+              Four representative days (January, April, July, October) are simulated at 30-minute
+              resolution, weighted by their real number of days and summed.
+            </li>
+            <li>
+              Yield is calibrated to {ENERGY.specificYield} kWh per kWp per year, then scaled for the
+              direction and pitch you set. The roof designer and the calculator run this same model, so
+              one array gives one set of numbers.
+            </li>
+            <li>
+              Battery: {Math.round(ENERGY.batteryUsableShare * 100)}% of nameplate is usable,
+              round-trip efficiency {Math.round(ENERGY.batteryRoundTrip * 100)}%,
+              charged from solar surplus first and then from cheap tariff windows.
+            </li>
+            <li>
+              EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the
+              cheapest window the tariff offers.
+            </li>
+            <li>
+              Baseline bill: all load at the standard variable rate of {ENERGY.importRateP}p per kWh,
+              with no solar and no battery.
+            </li>
+            <li>
+              Standing charge of {gbp.format(ENERGY.standingChargePerYear)} a year is included on both
+              sides. VAT and any subsidy are excluded.
+            </li>
+          </ul>
+        </details>
+      </div>
+
+      <div className="space-y-6 lg:order-1">
+        <section aria-labelledby="system-config" className="border border-helios-dark/10 bg-helios-surface">
+          <h2
+            id="system-config"
+            className="border-b border-helios-dark/10 px-4 py-3 text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60 sm:px-5"
+          >
+            System config
+          </h2>
+
+          <div className="space-y-5 p-4 sm:p-5">
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <label
+                  htmlFor="solar-kwp"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+                >
+                  Solar array
+                </label>
+                <output htmlFor="solar-kwp" className="font-serif text-base">
+                  {kwp.toFixed(1)} kWp
+                </output>
+              </div>
+              <input
+                id="solar-kwp"
+                type="range"
+                min={1}
+                max={10}
+                step={0.1}
+                value={kwp}
+                onChange={(event) => setKwp(Number(event.target.value))}
+                className="mt-3 h-6 w-full cursor-pointer accent-helios-dark"
+                aria-describedby="solar-hint"
+              />
+              <p id="solar-hint" className="mt-1 text-xs text-helios-dark/60">
+                {number.format(Math.round(year.generationKwh))} kWh a year at {ENERGY.specificYield} kWh
+                per kWp before direction and pitch.
+              </p>
+            </div>
+
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <label
+                  htmlFor="eco-azimuth"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+                >
+                  Direction the array faces
+                </label>
+                <output htmlFor="eco-azimuth" className="font-serif text-base">
+                  {azimuth}°
+                </output>
+              </div>
+              <input
+                id="eco-azimuth"
+                type="range"
+                min={0}
+                max={359}
+                step={1}
+                value={azimuth}
+                onChange={(event) => setAzimuth(Number(event.target.value))}
+                className="mt-2 h-6 w-full cursor-pointer accent-helios-dark"
+                aria-describedby="orientation-hint"
+              />
+              <div className="mt-3 flex items-baseline justify-between gap-2">
+                <label
+                  htmlFor="eco-pitch"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+                >
+                  Roof pitch
+                </label>
+                <output htmlFor="eco-pitch" className="font-serif text-base">
+                  {pitch}°
+                </output>
+              </div>
+              <input
+                id="eco-pitch"
+                type="range"
+                min={0}
+                max={60}
+                step={1}
+                value={pitch}
+                onChange={(event) => setPitch(Number(event.target.value))}
+                className="mt-2 h-6 w-full cursor-pointer accent-helios-dark"
+                aria-describedby="orientation-hint"
+              />
+              <p id="orientation-hint" className="mt-1 text-xs text-helios-dark/60">
+                180° is due south. These are the same inputs the roof designer and the calculator use.
+              </p>
+            </div>
+
+            <div>
+              <p id="battery-label" className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60">
+                Battery storage
+              </p>
+              <div role="group" aria-labelledby="battery-label" className="mt-2 grid grid-cols-3 gap-1.5">
+                {BATTERY_SIZES.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setBatteryKwh(size)}
+                    aria-pressed={size === batteryKwh}
+                    className={`min-h-[44px] border px-1 text-xs transition ${
+                      size === batteryKwh
+                        ? "border-helios-dark bg-helios-dark text-helios-slate"
+                        : "border-helios-dark/15 text-helios-dark/70 hover:border-helios-gold"
+                    }`}
+                  >
+                    {size === 0 ? "None" : `${size} kWh`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p id="ev-label" className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60">
+                Energy assets
+              </p>
+              <div role="group" aria-labelledby="ev-label" className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => setEvOn((current) => !current)}
+                  aria-pressed={evOn}
+                  className={`flex min-h-[44px] w-full items-center justify-between border px-3 text-xs transition ${
+                    evOn
+                      ? "border-helios-dark bg-helios-dark text-helios-slate"
+                      : "border-helios-dark/15 text-helios-dark/70 hover:border-helios-gold"
+                  }`}
+                >
+                  <span>Electric vehicle</span>
+                  <span className="text-[10px] uppercase tracking-wider">{evOn ? "On" : "Off"}</span>
+                </button>
+              </div>
+              {evOn && (
+                <div className="mt-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label htmlFor="ev-kwh" className="text-[11px] uppercase tracking-wider text-helios-dark/60">
+                      EV charging
+                    </label>
+                    <output htmlFor="ev-kwh" className="text-xs">
+                      {evKwhPerDay} kWh a day
+                    </output>
+                  </div>
+                  <input
+                    id="ev-kwh"
+                    type="range"
+                    min={0}
+                    max={20}
+                    step={1}
+                    value={evKwhPerDay}
+                    onChange={(event) => setEvKwhPerDay(Number(event.target.value))}
+                    className="mt-2 h-6 w-full cursor-pointer accent-helios-dark"
+                    aria-describedby="ev-hint"
+                  />
+                  <p id="ev-hint" className="mt-1 text-xs text-helios-dark/60">
+                    About {Math.round((evKwhPerDay / ENERGY.evKwhPerMile) * 365).toLocaleString("en-GB")}{" "}
+                    miles a year.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="usage"
+                className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+              >
+                Household usage
+              </label>
+              <select
+                id="usage"
+                value={annualUsageKwh}
+                onChange={(event) => setAnnualUsageKwh(Number(event.target.value))}
+                className="mt-2 h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base text-helios-dark outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
+              >
+                {USAGE_OPTIONS.map((option) => (
+                  <option key={option.kwh} value={option.kwh}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="tariff-heading" className="border border-helios-dark/10 bg-helios-surface">
+          <h2
+            id="tariff-heading"
+            className="border-b border-helios-dark/10 px-4 py-3 text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60 sm:px-5"
+          >
+            Electricity tariff
+          </h2>
+          <div role="group" aria-labelledby="tariff-heading" className="space-y-2 p-4 sm:p-5">
+            {TARIFFS.map((option) => {
+              const active = option.id === tariffId;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setTariffId(option.id)}
+                  aria-pressed={active}
+                  className={`w-full border p-3 text-left transition ${
+                    active
+                      ? "border-helios-dark bg-helios-gold/10"
+                      : "border-helios-dark/15 hover:border-helios-gold"
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{option.label}</span>
+                    {active ? (
+                      <span className="text-[10px] uppercase tracking-wider text-helios-dark/60">
+                        Selected
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-helios-dark/70">
+                    {option.blurb}
+                  </span>
+                  <span className="mt-2 block text-[11px] text-helios-dark/60">
+                    {option.cheapWindows.length > 0
+                      ? `${option.cheapRateP}p off-peak · `
+                      : ""}
+                    {option.peakWindows.length > 0 ? `${option.peakRateP}p peak · ` : ""}
+                    {option.dayRateP}p standard ·                     {option.exportRateP}p export
+                  </span>
+                </button>
+              );
+            })}
+            <p className="pt-1 text-xs leading-relaxed text-helios-dark/60">
+              Rates modelled, not quoted. Standard variable is the shared assumption behind the roof
+              designer and the calculator; the two smart tariffs are there to show what shifting load
+              does. Suppliers change rates, apply fair-use limits to cheap windows and export, and do not
+              always allow a low import rate alongside a high export rate.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
