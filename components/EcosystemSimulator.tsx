@@ -21,9 +21,11 @@ import {
   batteryPaybackYears,
   batterySweep,
   modelSystem,
+  paybackYears,
   recommendedBattery,
   simulateAverageDay,
   simulateYear,
+  systemCost,
   usageWhenSwitchingHeating,
   type MonthId,
   type TariffId,
@@ -266,30 +268,42 @@ export default function EcosystemSimulator() {
 
   // A pack is judged over its own life, not the array's: the shorter of the two.
   const batteryLifeYears = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
+  // What a battery adds over the same array with none. This is the figure the
+  // payback divides into, and the figure the table prints, so the arithmetic on
+  // the row is the arithmetic behind the year.
+  const extraSaving = (option: { savings: number }) =>
+    withoutBattery ? option.savings - withoutBattery.savings : 0;
   // The badge marks the cheapest annual bill, not a recommendation, so the same
-  // payback calculation prices every row and the verdict reports it. A saving
-  // that would need longer than the pack's life to cover its cost is never
-  // delivered by that pack, so it reads as unrepayable rather than as a number
-  // no pack can reach.
+  // payback calculation prices every row and the verdict reports it. The year is
+  // not capped at the pack's life: a number past it is the arithmetic on that
+  // saving, marked as beyond the life the pack is credited with, rather than
+  // being hidden behind the word never.
   const paybackFor = (option: { kwh: number; savings: number }) => {
-    const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
+    const gain = extraSaving(option);
     return option.kwh > 0 && gain > 0
-      ? batteryPaybackYears(batteryCapital(option.kwh), gain, { maxYears: batteryLifeYears })
-      : Infinity;
+      ? batteryPaybackYears(batteryCapital(option.kwh), gain)
+      : 0;
   };
-  // Quickest first. A row is finite only when it repays inside the pack's life,
-  // so the first finite one is the size that pays back, if any does.
+  // Quickest first. Only a row inside the pack's life counts as paying back, so
+  // the first such row is the size the verdict can name, if any does.
   const paysBack = sweepWithCurrent
     .filter((option) => option.kwh > 0)
     .map((option) => ({ kwh: option.kwh, years: paybackFor(option) }))
-    .filter((row) => Number.isFinite(row.years))
+    .filter((row) => row.years > 0 && row.years <= batteryLifeYears)
+    .sort((a, b) => a.years - b.years)[0];
+  // The nearest miss, for a verdict that still prints a number rather than only
+  // a refusal.
+  const closest = sweepWithCurrent
+    .filter((option) => option.kwh > 0)
+    .map((option) => ({ kwh: option.kwh, years: paybackFor(option) }))
+    .filter((row) => row.years > 0)
     .sort((a, b) => a.years - b.years)[0];
 
   // Two packs, the second bought at the pack's life, priced at the same rate and
   // (an assumption) back at full capacity. This is what answers whether buying
   // twice can repay at all, so it is computed even when one pack cannot.
   const twoPackYears = (option: { kwh: number; savings: number }) => {
-    const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
+    const gain = extraSaving(option);
     return option.kwh > 0 && gain > 0
       ? batteryPaybackWithReplacement(batteryCapital(option.kwh), gain, {
           lifeYears: batteryLifeYears,
@@ -325,6 +339,12 @@ export default function EcosystemSimulator() {
   const hardware = modelSystem({ ...input, vatRate });
   const systemPayback = hardware.paybackYears;
   const simpleSystemPayback = hardware.simplePaybackYears;
+  // The array on its own, priced and paid the same way, so a reader can see how
+  // much of the combined payback the battery is actually carrying.
+  const arrayOnlyPayback = paybackYears(
+    systemCost({ kwp, vatRate }).total,
+    Math.round(withoutBattery?.savings ?? 0),
+  );
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -513,24 +533,37 @@ export default function EcosystemSimulator() {
             ) : (
               <>
                 storage does not pay for itself at this array and usage. No size returns its own cost
-                inside the {batteryLifeYears} years a pack is assumed to last.
+                inside the {batteryLifeYears} years a pack is assumed to last
+                {closest
+                  ? `: the closest is ${closest.kwh} kWh, at ${closest.years.toFixed(0)} years on the extra saving it adds`
+                  : ""}
+                .
               </>
             )}
           </p>
 
           <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
-            Payback is counted over one pack's life, so never means not inside that life, not never at
-            all.
+            Extra saving is what the battery adds over the same array with none. A dagger marks a
+            payback past the {batteryLifeYears} years a pack is assumed to last: the arithmetic is
+            shown, but that pack is not promised to reach it.
           </p>
+          {Number.isFinite(systemPayback) && !paysBack ? (
+            <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
+              {Number.isFinite(arrayOnlyPayback) ? `The array on its own repays in about ${arrayOnlyPayback} years. ` : ""}
+              The bottom line's {systemPayback} years is the array and the battery together, and here
+              it is the array doing the earning: the battery's extra saving does not clear its own
+              cost.
+            </p>
+          ) : null}
 
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
             {recommended.kwh > 0 ? (
               <>
                 At {kwp.toFixed(1)} kWp and{" "}
                 {number.format(annualUsageKwh + (evOn ? evKwhPerDay * 365 : 0))} kWh a year, the annual
-                bill bottoms out at {recommended.kwh} kWh of storage, where the saving peaks at{" "}
-                {gbp.format(recommended.savings)} a year. That is the lowest bill, not a recommendation:
-                the cell costs {gbp.format(batteryCapital(recommended.kwh))}.
+                bill bottoms out at {recommended.kwh} kWh of storage, where the battery adds{" "}
+                {gbp.format(extraSaving(recommended))} a year. That is the lowest bill, not a
+                recommendation: the cell costs {gbp.format(batteryCapital(recommended.kwh))}.
               </>
             ) : (
               <>At this usage, storage does not change the annual figure enough to matter. The array alone does the work.</>
@@ -551,14 +584,14 @@ export default function EcosystemSimulator() {
 
           <table className="mt-4 w-full border-collapse text-xs">
             <caption className="sr-only">
-              Battery size, capital cost, annual bill, saving and payback
+              Battery size, capital cost, annual bill, extra saving over no battery, and payback
             </caption>
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wider text-helios-dark/60">
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Battery</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Capital</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Annual bill</th>
-                <th scope="col" className="border-b border-helios-dark/10 py-2">Saving</th>
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Extra saving</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Payback</th>
               </tr>
             </thead>
@@ -566,6 +599,7 @@ export default function EcosystemSimulator() {
               {sweepWithCurrent.map((option) => {
                 const cost = batteryCapital(option.kwh);
                 const payback = paybackFor(option);
+                const extra = extraSaving(option);
                 return (
                   <tr key={option.kwh} className={option.kwh === batteryKwh ? "bg-helios-gold/10" : ""}>
                     <th scope="row" className="border-b border-helios-dark/5 py-2 text-left font-medium">
@@ -580,19 +614,24 @@ export default function EcosystemSimulator() {
                       {option.kwh === 0 ? "-" : gbp.format(cost)}
                     </td>
                     <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.bill)}</td>
-                    <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.savings)}</td>
                     <td className="border-b border-helios-dark/5 py-2">
-                      {option.kwh === 0
+                      {option.kwh === 0 ? "-" : `${extra >= 0 ? "+" : ""}${gbp.format(extra)}`}
+                    </td>
+                    <td className="border-b border-helios-dark/5 py-2">
+                      {option.kwh === 0 || extra <= 0 || !(payback > 0)
                         ? "-"
-                        : payback > 0 && Number.isFinite(payback)
-                          ? `${payback.toFixed(0)} yrs`
-                          : "never"}
+                        : `${payback.toFixed(0)} yrs${payback > batteryLifeYears ? "†" : ""}`}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+
+          <p className="mt-2 text-[10px] leading-relaxed text-helios-dark/60">
+            † Past the {batteryLifeYears} years a pack is assumed to last, so that pack would be
+            replaced before the year shown.
+          </p>
 
           <p className="mt-3 text-xs leading-relaxed text-helios-dark/60">
             Battery payback is the extra annual saving over having no battery, against{" "}

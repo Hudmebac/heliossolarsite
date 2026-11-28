@@ -454,6 +454,16 @@ check(
   `${Number.isFinite(standardHome.single) ? `${standardHome.single.toFixed(0)} years` : "never"} against a ${batteryLife}-year life`,
 );
 
+// The table prints a year rather than the word never: a battery whose saving
+// cannot clear it inside the pack's life still has an arithmetic payback, and
+// that is the number a reader can check against the row's extra saving.
+const standardUncapped = batteryPaybackYears(standardHome.capital, standardHome.gain);
+check(
+  "a battery past its pack's life still prints a year",
+  Number.isFinite(standardUncapped) && standardUncapped > batteryLife,
+  `${standardUncapped.toFixed(0)} years against a ${batteryLife}-year life`,
+);
+
 const cheapWindow = batteryPaybackPair(4, 5000, "intelligent", 2);
 check(
   "a cheap-window household repays a 2 kWh battery inside its life",

@@ -320,8 +320,9 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.batteryCostPerKwh,
     )} per kWh installed, and ${
       ENERGY.batteryLifetimeYears
-    } years of life before replacement, the shorter of the battery and the array, so a payback needing
-      longer than that life is reported as never. A replacement is priced at the same rate and assumed
+    } years of life before replacement, the shorter of the battery and the array. The verdict judges a
+      payback inside that life, and a payback needing longer is still printed in years and marked with a
+      dagger, because the pack that was bought will not reach it. A replacement is priced at the same rate and assumed
       to start back at full capacity. Capacity fades ${
       Math.round(ENERGY.batteryFadePerYear * 100)
     }% a year, an assumption of ours rather than a warranty figure, while the saving rises ${
