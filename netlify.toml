@@ -7,6 +7,9 @@
 
 [build.environment]
   NODE_VERSION = "20"
+  # The site is a static export, so Netlify's Next.js runtime is not wanted.
+  # Its auto-detection would otherwise try to wrap the build as a function.
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
   # Canonical origin, inlined at build time. Change it here and in lib/site.ts
   # together if the site ever moves.
   NEXT_PUBLIC_SITE_URL = "https://heliosuk.netlify.app"

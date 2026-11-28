@@ -223,6 +223,7 @@ House rules for copy:
 
 - `netlify.toml` runs `npm run build`, publishes `out/`, pins Node 20 and sets `NEXT_PUBLIC_SITE_URL`. It also adds long caching to hashed assets, a day of caching to the icons, and basic security headers.
 - There is no server runtime, no redirects to configure and no function to deploy. Netlify serves `out/` directly.
+- First deploy: in Netlify choose Add new site, Import an existing project, pick `Hudmebac/heliossolarsite`, and keep the site name `heliosuk`. Build command, publish directory, Node version and `NETLIFY_NEXT_PLUGIN_SKIP` all come from `netlify.toml`, so no dashboard settings or environment variables are needed.
 
 A Cloudflare Workers manifest is also shipped for the Freebuff preview host: `deploy.json` lists `worker.js` and `out/` as assets, and `worker.js` forces HTML to revalidate so a deployment never leaves a stale page at the edge. Hashed assets keep their long cache.
 
