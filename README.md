@@ -4,9 +4,9 @@ Independent energy intelligence for UK homeowners. Four planning tools, a resear
 
 The site is a statically exported Next.js app. Every calculation runs in the browser. There is no database, no account system, no analytics and no cookie banner, because there is nothing to collect.
 
-**Live preview:** https://helios-vision-b77tx2-preview.freebuff.site
+**Live site:** https://heliosuk.netlify.app
 
-The canonical domain is not settled yet. `NEXT_PUBLIC_SITE_URL` decides it at build time, and every canonical tag, Open Graph URL, sitemap entry and mailing list return path follows from that one value.
+Preview builds also run at https://helios-vision-b77tx2-preview.freebuff.site. The canonical origin is set in `lib/site.ts` and `netlify.toml`, and can be overridden with `NEXT_PUBLIC_SITE_URL` at build time. Every canonical tag, Open Graph URL, sitemap entry and mailing list return path follows from that one value.
 
 ---
 
@@ -130,7 +130,7 @@ Two things worth knowing:
 ### Canonical origin
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://your-domain.example bun run build
+NEXT_PUBLIC_SITE_URL=https://heliosuk.netlify.app bun run build
 ```
 
 Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Open Graph URLs, `robots.txt`, `sitemap.xml` and the mailing list redirect. The fallback in `lib/site.ts` is the current preview host.
@@ -153,7 +153,8 @@ Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Op
 │   ├── layout.tsx            # metadata, fonts, theme boot, skip link
 │   ├── globals.css           # theme tokens and base styles
 │   ├── robots.ts  sitemap.ts
-│   └── icon.svg
+│   ├── apple-icon.png        # 180 px touch icon
+│   └── icon.svg              # vector version of the same mark
 ├── components/               # client components for the tools and chrome
 │   ├── RoofDesigner.tsx      # modes, steps, results
 │   ├── RoofMap.tsx           # Leaflet map, drawing, panels, crosshair
@@ -177,13 +178,16 @@ Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Op
 │   └── site.ts               # canonical origin and shared metadata strings
 ├── public/
 │   ├── brand/                # logo and mark
+│   ├── favicon.ico           # 16, 32 and 48 px tab icon
 │   ├── og.png                # social card
 │   └── pdf.worker.min.mjs    # pdf.js worker, loaded on demand
 ├── scripts/
 │   ├── check-contrast.mjs    # measured WCAG ratios for the theme tokens
+│   ├── make-favicon.mjs      # generates the ico, SVG and touch icon
 │   └── make-og.mjs           # regenerates the social card
 ├── worker.js                 # Cloudflare Worker that serves out/
-├── deploy.json               # deployment manifest: worker plus assets
+├── deploy.json               # Cloudflare deployment manifest
+├── netlify.toml              # Netlify build, publish directory and headers
 ├── next.config.mjs           # output: export, unoptimised images
 └── tailwind.config.ts        # colours mapped to theme variables
 ```
@@ -199,7 +203,8 @@ Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Op
 | Every cost, tariff and yield assumption | `lib/energy.ts` |
 | Quote rules and thresholds | `lib/quote-rules.ts` |
 | Themes and colour tokens | `app/globals.css`, `lib/theme.ts`, `components/ThemeSwitcher.tsx` |
-| Brand assets | `public/brand/`, `app/icon.svg`, `public/og.png` |
+| Brand assets | `public/brand/`, `public/og.png` |
+| Favicon, touch icon, vector icon | `scripts/make-favicon.mjs`, then `node scripts/make-favicon.mjs` |
 | Site name, description, canonical origin | `lib/site.ts` |
 | Page metadata | the `metadata` export in each route |
 
@@ -214,12 +219,14 @@ House rules for copy:
 
 ## Deployment
 
-`bun run build` writes a complete static site to `out/`. Any static host can serve it, but the repository ships a Cloudflare Workers manifest for the current host:
+`bun run build` writes a complete static site to `out/`. The live site is hosted on Netlify:
 
-- `deploy.json` lists `worker.js` and `out/` as the asset directory.
-- `worker.js` serves `env.ASSETS` and forces HTML to revalidate, so a new deployment never leaves a stale page at the edge. Hashed assets keep their long cache.
+- `netlify.toml` runs `npm run build`, publishes `out/`, pins Node 20 and sets `NEXT_PUBLIC_SITE_URL`. It also adds long caching to hashed assets, a day of caching to the icons, and basic security headers.
+- There is no server runtime, no redirects to configure and no function to deploy. Netlify serves `out/` directly.
 
-The site is currently published through Freebuff Sites as a preview environment. To move to a domain, set `NEXT_PUBLIC_SITE_URL`, rebuild, deploy, and confirm that canonicals, `robots.txt` and `sitemap.xml` all show the new origin.
+A Cloudflare Workers manifest is also shipped for the Freebuff preview host: `deploy.json` lists `worker.js` and `out/` as assets, and `worker.js` forces HTML to revalidate so a deployment never leaves a stale page at the edge. Hashed assets keep their long cache.
+
+If the domain changes, update `lib/site.ts`, `netlify.toml` and the `SITE_URL` fallback together, rebuild, then confirm that canonicals, `robots.txt` and `sitemap.xml` all show the new origin.
 
 Routes are static: the home page, four tools, library index, six section pages, eleven article pages, privacy and terms. The operations page is deliberately unlinked, excluded from the sitemap and marked `noindex`, but a static host still serves it to anyone who knows the URL.
 

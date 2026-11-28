@@ -1,0 +1,37 @@
+# Netlify build for the static export. The app has no server runtime, so the
+# publish directory is the contents of out/ and nothing else is needed.
+
+[build]
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # Canonical origin, inlined at build time. Change it here and in lib/site.ts
+  # together if the site ever moves.
+  NEXT_PUBLIC_SITE_URL = "https://heliosuk.netlify.app"
+
+# Hashed build assets never change under the same name.
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# The icon is replaced rarely and is requested on every page.
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/apple-icon.png"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(self), camera=(), microphone=()"

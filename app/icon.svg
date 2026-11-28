@@ -1,8 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0A0A0A"/>
-  <circle cx="32" cy="32" r="11" fill="#F05A00"/>
-  <g stroke="#F05A00" stroke-width="3.2" stroke-linecap="round">
-    <path d="M32 8v6"/><path d="M32 50v6"/><path d="M8 32h6"/><path d="M50 32h6"/>
-    <path d="M15 15l4.2 4.2"/><path d="M44.8 44.8L49 49"/><path d="M49 15l-4.2 4.2"/><path d="M19.2 44.8L15 49"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="13" fill="#0A0A0A"/>
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF8A2B"/>
+      <stop offset="1" stop-color="#F05A00"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#F05A00" stroke-width="4.5" stroke-linecap="round">
+    <path d="M32 6v7"/>
+    <path d="M47.5 10.5 43 15"/>
+    <path d="M16.5 10.5 21 15"/>
+    <path d="M57 25l-6 2.5"/>
+    <path d="M7 25l6 2.5"/>
   </g>
+  <path d="M11 44a21 21 0 0 1 42 0z" fill="url(#sun)"/>
+  <path d="M9 52h46" stroke="#F05A00" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M16 59h32" stroke="#F05A00" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

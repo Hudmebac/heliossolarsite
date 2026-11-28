@@ -1,7 +1,7 @@
 // One place for the canonical origin. Set NEXT_PUBLIC_SITE_URL at build time
 // when the site moves to a domain; everything else follows automatically.
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://helios-vision-b77tx2-preview.freebuff.site"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://heliosuk.netlify.app"
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Helios";
