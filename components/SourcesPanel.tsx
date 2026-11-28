@@ -47,7 +47,13 @@ export default function SourcesPanel({
                   >
                     {source.label}
                   </a>
+                  {source.detail && (
+                    <p className="mt-1 text-xs leading-relaxed text-helios-dark/60">
+                      {source.detail}
+                    </p>
+                  )}
                   <p className="mt-1 text-[10px] uppercase tracking-wider text-helios-dark/60">
+                    {source.published ? `${source.published}, ` : ""}
                     {source.read}
                   </p>
                 </li>

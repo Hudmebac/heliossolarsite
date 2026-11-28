@@ -1,17 +1,25 @@
-// The evidence panels under the roof designer and the simulator.
+// The evidence panels under the calculator, the roof designer and the simulator.
 //
-// The calculator page lists its assumptions and sources inline. These two tools
-// publish the same kinds of figure, so they get the same treatment, and the
-// numbers in the prose are read from lib/energy.ts rather than typed again: a
-// change to the model cannot leave the panel describing the old one.
+// The three tools publish the same kinds of figure, so they share one panel and
+// one implementation. The numbers in the prose are read from lib/energy.ts, the
+// cap reference is read from the same module, and the layout margins come from
+// the roof-design code that uses them: a change to the model cannot leave a panel
+// describing the old numbers.
 //
 // Anything that is our own input says so, in those words. Anything traceable to
 // a document is listed as a source with the day it was read.
 
-import { ENERGY, TARIFFS, type Tariff } from "./energy";
+import { CAP_REFERENCE, ENERGY, TARIFFS, type Tariff } from "./energy";
+import { EDGE_MARGIN, PANEL_GAP } from "./roof-design";
 
 export type EvidenceItem = { label: string; text: string };
-export type EvidenceSource = { label: string; url: string; read: string };
+export type EvidenceSource = {
+  label: string;
+  url: string;
+  read: string;
+  detail?: string;
+  published?: string;
+};
 
 const gbp = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -20,6 +28,10 @@ const gbp = new Intl.NumberFormat("en-GB", {
 });
 
 const pence = (value: number) => `${value}p`;
+const inCm = (metres: number) => `${Math.round(metres * 100)} cm`;
+
+// The layout margins as the placement code sets them.
+const OFFSETS = `a ${inCm(PANEL_GAP)} gap between them and a ${inCm(EDGE_MARGIN)} margin from its edge`;
 
 function clock(hour: number): string {
   const whole = Math.floor(hour) % 24;
@@ -84,11 +96,111 @@ const GENERATION_ASSUMPTION: EvidenceItem = {
   text: `${ENERGY.specificYield} kWh per kWp a year at due south and 35° pitch, scaled for the direction and pitch you set and multiplied by the array size. Shading, soiling, snow and inverter clipping are not modelled. ${ENERGY.specificYield} is a middle-of-Great-Britain figure, the kind the MCS Kk tables return for a zone in the middle of the country, not a reading for your postcode. Model assumption.`,
 };
 
+const RATES_ASSUMPTION: EvidenceItem = {
+  label: "Rates",
+  text: `${pence(ENERGY.importRateP)} per kWh avoided on import and ${pence(
+    ENERGY.exportRateP,
+  )} per kWh exported. The import figure sits below the ${pence(
+    CAP_REFERENCE.importRateP,
+  )} cap average for ${CAP_REFERENCE.period}, so a household on a capped default tariff would save more than this model shows. The export figure is the model's own, and your supplier sets the real one under the Smart Export Guarantee. Model assumptions.`,
+};
+
+// ---------- the solar and grant calculator ----------
+
+export const CALCULATOR_ASSUMPTIONS: EvidenceItem[] = [
+  {
+    label: "Generation",
+    text: `${ENERGY.specificYield} kWh per kWp a year at due south and 35° pitch, scaled for your direction, pitch and local irradiance, then simulated half an hour at a time across a year. Shading, soiling and snow are not modelled. Model assumption, anchored to the MCS Kk tables.`,
+  },
+  {
+    label: "Self-consumption",
+    text: "Simulated rather than assumed. A standard daily load shape is set against the array half an hour at a time, and any battery absorbs the surplus before it is exported. More use at home keeps more of the generation. Model assumption.",
+  },
+  RATES_ASSUMPTION,
+  {
+    label: "Cost",
+    text: `${gbp.format(ENERGY.costPerKwp)} per kWp installed with a ${gbp.format(
+      ENERGY.minimumCost,
+    )} floor, ${gbp.format(ENERGY.batteryCostPerKwh)} per kWh of battery, ${gbp.format(
+      ENERGY.inverterSurchargePerKwp,
+    )} per kWp of inverter above the array size. A grant never reduces this figure, because none applies to solar, and the same figures price the roof designer and the simulator. Model assumptions.`,
+  },
+  {
+    label: "Carbon",
+    text: `${ENERGY.carbonFactor} kg CO2e per kWh, the DESNZ 2026 factor for UK grid electricity generated, held flat for ${ENERGY.lifetimeYears} years. A cleaner grid would lower the saving.`,
+  },
+  {
+    label: "Payback and return",
+    text: "Cost divided by the first-year saving, with no inflation, degradation, tariff change or finance cost. Model assumption.",
+  },
+  {
+    label: "One model",
+    text: "This page, the roof designer and the ecosystem simulator run these same assumptions and the same simulation. Enter the same system on any of the three and the payback matches.",
+  },
+];
+
+export const CALCULATOR_SOURCES: EvidenceSource[] = [
+  {
+    label: "Ofgem, Boiler Upgrade Scheme: property owner guidance",
+    detail:
+      "£7,500 air or ground source, £2,500 air-to-air, £5,000 biomass, £9,000 off-gas oil or LPG homes to 31 March 2027.",
+    url: "https://www.ofgem.gov.uk/environmental-and-social-schemes/boiler-upgrade-scheme-bus/property-owners",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "GOV.UK, Apply for the Boiler Upgrade Scheme",
+    detail: "Grant values and the extra £1,500 for oil and LPG homes until March 2027.",
+    url: "https://www.gov.uk/apply-boiler-upgrade-scheme/what-you-can-get",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "Home Energy Scotland, Grant and Loan",
+    detail: "Heat pump grant and loan, and the loan-only position for solar thermal and hybrid PV.",
+    url: "https://www.homeenergyscotland.org/home-energy-scotland-grant-loan",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "GOV.UK, Extending the ECO4 end date: government response",
+    detail: "ECO4 ends 31 December 2026 with no successor obligation.",
+    url: "https://www.gov.uk/government/consultations/extending-the-eco4-end-date/outcome/extending-the-eco4-end-date-government-response-html",
+    published: "published 23 January 2026",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "GOV.UK, Apply for the Warm Homes: Local Grant",
+    detail: "England, privately owned homes rated D to G, household income usually £36,000 or less.",
+    url: "https://www.gov.uk/apply-warm-homes-local-grant",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "GOV.UK, Warm Homes Loan Scheme factsheet",
+    detail: "Loans up to £15,000 for solar and £15,000 for a battery, open since 26 October 2026.",
+    url: "https://www.gov.uk/government/news/warm-homes-loan-scheme-factsheet",
+    published: "published 27 October 2026",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "HMRC, Energy-saving materials and heating equipment (VAT Notice 708/6)",
+    detail: "0% to 31 March 2027, then 5% from 1 April 2027.",
+    url: "https://www.gov.uk/guidance/vat-on-energy-saving-materials-and-heating-equipment-notice-7086",
+    read: "read 24 November 2026",
+  },
+  {
+    label: "DESNZ, Greenhouse gas reporting: conversion factors 2026",
+    detail: `UK grid electricity, generated: ${ENERGY.carbonFactor} kg CO2e per kWh.`,
+    url: "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026",
+    published: "published 11 June 2026",
+    read: "read 24 November 2026",
+  },
+];
+
+// ---------- the roof designer ----------
+
 export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
   GENERATION_ASSUMPTION,
   {
     label: "Placement",
-    text: "Modules sit inside the panel area you select, with a 3 cm gap between them and a 40 cm margin from its edge. When the whole roof outline is fitted instead, a usable share is applied by roof type, because eaves, hips and walkways are not usable. Model assumption.",
+    text: `Modules sit inside the panel area you select, with ${OFFSETS}. When the whole roof outline is fitted instead, a usable share is applied by roof type, because eaves, hips and walkways are not usable. Model assumption.`,
   },
   {
     label: "Cost",
@@ -96,12 +208,7 @@ export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.minimumCost,
     )} floor for a small array. No grant or VAT treatment is applied. Model assumption: a real price is a regional market figure, not a published list.`,
   },
-  {
-    label: "Rates",
-    text: `${pence(ENERGY.importRateP)} per kWh avoided on import and ${pence(
-      ENERGY.exportRateP,
-    )} per kWh exported. The import figure sits below the October to December 2026 cap average of 26.32p, so a household on a capped default tariff would save more than this model shows. The export figure is the model's own, and your supplier sets the real one under the Smart Export Guarantee. Model assumptions.`,
-  },
+  RATES_ASSUMPTION,
   {
     label: "Payback",
     text: "Cost divided by the first-year saving, with no inflation, degradation, tariff change, battery or finance cost. Model assumption.",
@@ -109,6 +216,8 @@ export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
 ];
 
 export const ROOF_DESIGNER_SOURCES: EvidenceSource[] = [MCS_METHOD, PVGIS, OFGEM_CAP, OFGEM_SEG];
+
+// ---------- the ecosystem simulator ----------
 
 export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
   GENERATION_ASSUMPTION,
@@ -119,9 +228,9 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
   })),
   {
     label: "Standing charge",
-    text: `${gbp.format(ENERGY.standingChargePerYear)} a year on every tariff, against roughly ${
-      gbp.format(200)
-    } a year implied by the current cap average for electricity. Model assumption.`,
+    text: `${gbp.format(ENERGY.standingChargePerYear)} a year on every tariff, against ${gbp.format(
+      Math.round(CAP_REFERENCE.standingChargePerYear),
+    )} a year implied by the cap average for ${CAP_REFERENCE.period}. Model assumption.`,
   },
   {
     label: "Battery",

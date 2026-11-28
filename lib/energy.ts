@@ -41,6 +41,18 @@ export const ENERGY = {
   vatAfterRelief: 0.05,
 } as const;
 
+// The public reference points the model's own rates are set against. Held here,
+// with the period they belong to, so the evidence panels quote the cap instead of
+// carrying a copy of it that can go stale.
+export const CAP_REFERENCE = {
+  period: "1 October to 31 December 2026",
+  // Ofgem average electricity unit rate, direct debit, over that period.
+  importRateP: 26.32,
+  // Ofgem average electricity standing charge over the same period: 54.83p a
+  // day, £200.13 a year.
+  standingChargePerYear: 200.13,
+} as const;
+
 // ---------- orientation and local sun ----------
 
 // Deviation from due south costs yield along a cosine curve that runs from 1.00

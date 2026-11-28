@@ -130,8 +130,10 @@ export const PANEL_SIZE: Record<PanelWattage, { width: number; height: number }>
   500: { width: 1.134, height: 1.953 },
 };
 
-const PANEL_GAP = 0.03; // metres between modules, for clamps and expansion
-const EDGE_MARGIN = 0.4; // metres kept clear of the drawn outline
+// Exported so the evidence panel describes the margins the layout code actually
+// uses, rather than a copy of them.
+export const PANEL_GAP = 0.03; // metres between modules, for clamps and expansion
+export const EDGE_MARGIN = 0.4; // metres kept clear of the drawn outline
 
 export type Layout = {
   areaM2: number;
