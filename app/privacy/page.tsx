@@ -57,6 +57,11 @@ export default function PrivacyPage() {
             Donations and referral payments are processed by Stripe. We receive the amount, the name and
             email address you give Stripe, and any note you add, but never your card details.
           </p>
+          <p>
+            The Octopus referral link on the support page takes you to Octopus Energy&apos;s own site. Once
+            you follow it, Octopus&apos;s privacy policy and terms apply to anything you do there, not this
+            one.
+          </p>
         </div>
 
         <div className="mt-10 border-t border-helios-dark/10 pt-6 text-sm text-helios-dark/60">
