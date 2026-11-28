@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import RoofDesigner from "@/components/RoofDesigner";
+import SourcesPanel from "@/components/SourcesPanel";
+import { ROOF_DESIGNER_ASSUMPTIONS, ROOF_DESIGNER_SOURCES } from "@/lib/tool-evidence";
 
 export const metadata: Metadata = {
   title: "Roof and panel designer - test a solar layout before you buy",
@@ -39,6 +41,12 @@ export default function RoofDesignerPage() {
       <section aria-label="Roof and panel designer" className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <RoofDesigner />
       </section>
+
+      <SourcesPanel
+        id="roof-assumptions"
+        assumptions={ROOF_DESIGNER_ASSUMPTIONS}
+        sources={ROOF_DESIGNER_SOURCES}
+      />
 
       <Footer />
     </main>

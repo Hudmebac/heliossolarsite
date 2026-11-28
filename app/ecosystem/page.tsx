@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import EcosystemSimulator from "@/components/EcosystemSimulator";
+import SourcesPanel from "@/components/SourcesPanel";
+import { SIMULATOR_ASSUMPTIONS, SIMULATOR_SOURCES } from "@/lib/tool-evidence";
 
 export const metadata: Metadata = {
   title: "Ecosystem simulator - solar, battery, EV and tariff in one bill",
@@ -43,6 +45,12 @@ export default function EcosystemPage() {
       <section aria-label="Ecosystem simulator" className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <EcosystemSimulator />
       </section>
+
+      <SourcesPanel
+        id="simulator-assumptions"
+        assumptions={SIMULATOR_ASSUMPTIONS}
+        sources={SIMULATOR_SOURCES}
+      />
 
       <Footer />
     </main>
