@@ -99,6 +99,29 @@ function BlockView({ block }: { block: Block }) {
           </table>
         </div>
       );
+    case "links":
+      return (
+        <ul className="mt-5 divide-y divide-helios-dark/10 border-y border-helios-dark/10">
+          {block.items.map((item) => (
+            <li key={item.url} className="py-3">
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="library-link text-sm font-medium"
+              >
+                {item.label}{" "}
+                <span aria-hidden className="inline-block text-xs">
+                  ↗
+                </span>
+              </a>
+              {item.note && (
+                <p className="mt-1 text-xs leading-relaxed text-helios-dark/60">{item.note}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      );
     case "callout":
       return (
         <aside className="mt-8 border-l-2 border-helios-gold bg-helios-surface p-5">

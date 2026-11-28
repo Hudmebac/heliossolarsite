@@ -60,6 +60,7 @@ export type Block =
   | { type: "h"; text: string }
   | { type: "list"; items: string[] }
   | { type: "table"; head: string[]; rows: string[][] }
+  | { type: "links"; items: { label: string; url: string; note?: string }[] }
   | { type: "callout"; title: string; text: string };
 
 export type Source = { label: string; url: string; read: string };
@@ -103,6 +104,26 @@ const SRC_CAP: Source = {
   label: "Ofgem, energy price cap",
   url: "https://www.ofgem.gov.uk/information-consumers/energy-advice-households/energy-price-cap",
   read: "read 28 November 2026",
+};
+const SRC_CAP_RATES: Source = {
+  label: "Ofgem, energy price cap unit rates and standing charges",
+  url: "https://www.ofgem.gov.uk/your-energy-supply/your-energy-bill/energy-price-cap-unit-rates-and-standing-charges",
+  read: "read 28 November 2026",
+};
+const SRC_CAP_NEWS: Source = {
+  label: "Ofgem, energy price cap to rise by 26% from January 2027",
+  url: "https://www.ofgem.gov.uk/press-release/energy-price-cap-rise-26-january-2027",
+  read: "read 28 November 2026",
+};
+const SRC_OCTOPUS: Source = {
+  label: "Octopus Energy, tariffs and published rates",
+  url: "https://octopus.energy/tariffs/",
+  read: "rates for London read 24 November 2026",
+};
+const SRC_BG_SVT: Source = {
+  label: "British Gas, Standard Variable rates from 1 October 2026",
+  url: "https://www.britishgas.co.uk/aem6/content/dam/britishgas/documents/energy-tariffs/2026/October/Standard-Variable-Tariff-rates-effective-from-01-October-2026.pdf",
+  read: "rates effective 1 October 2026, read 28 November 2026",
 };
 const SRC_CHARGE: Source = {
   label: "The Electric Vehicles (Smart Charge Points) Regulations 2021",
@@ -665,9 +686,9 @@ export const ARTICLES: Article[] = [
     section: "tariffs",
     title: "Tariffs, import and export, without the marketing",
     description:
-      "Flat rates, time-of-use windows, Economy 7, Agile, Tracker, the Smart Export Guarantee, and the trade-offs between buying and selling.",
+      "Flat rates, time-of-use windows, Economy 7, Agile, Tracker, the price cap in numbers, what each supplier publishes, the Smart Export Guarantee, and the trade-offs between buying and selling.",
     updated: "2026-11-28",
-    readMinutes: 6,
+    readMinutes: 8,
     blocks: [
       {
         type: "p",
@@ -687,6 +708,146 @@ export const ARTICLES: Article[] = [
           "EV and heat-pump windows: a fixed cheap block overnight, sometimes with a higher day rate to pay for it.",
         ],
       },
+      { type: "h", text: "The price cap, period by period" },
+      {
+        type: "p",
+        text: "Ofgem caps the unit rate and the standing charge a supplier may charge on a default, standard variable tariff, and reviews the cap every three months. These are the Great Britain averages for a household paying by Direct Debit. Every region has its own figures, and a household on standard credit or a prepayment meter pays more.",
+      },
+      {
+        type: "table",
+        head: ["Direct debit average", "1 Oct to 31 Dec 2026", "1 Jan to 31 Mar 2027"],
+        rows: [
+          ["Cap for a typical dual-fuel home", "£1,723 a year", "£2,166 a year"],
+          ["Electricity unit rate", "26.32p per kWh", "32.69p per kWh"],
+          ["Electricity standing charge", "54.83p a day", "54.77p a day"],
+          ["Gas unit rate", "7.97p per kWh", "10.96p per kWh"],
+          ["Gas standing charge", "29.68p a day", "29.65p a day"],
+        ],
+      },
+      {
+        type: "p",
+        text: "The same cap comes to £2,328 on standard credit and £2,108 on a prepayment meter for January to March 2027, against £2,166 on direct debit. The figures include 5% VAT on gas, and domestic electricity carried no VAT between 1 October 2026 and 30 June 2027, so an electricity rate from that window cannot be compared directly with one from before it.",
+      },
+      { type: "h", text: "What the cap does, and what it does not" },
+      {
+        type: "list",
+        items: [
+          "It limits the unit rate and the standing charge on a default tariff. It is not a cap on the bill itself: the same capped rate costs more to a household that uses more.",
+          "It does not touch a fixed tariff. A fix keeps its own rate until it ends, whether the cap has risen above it or fallen below.",
+          "It covers England, Scotland and Wales. In Northern Ireland the Utility Regulator sets the equivalent.",
+          "Around 20 million households are on a capped default tariff and around 10 million are on a fix, so the headline figure describes the first group only.",
+          "A supplier must offer a default tariff and must tell you when your fix ends. Neither duty makes the default tariff a good price.",
+          "The government has said around 20 million households will receive £100 towards their bill from January 2027.",
+        ],
+      },
+      {
+        type: "callout",
+        title: "A cap is not a price freeze",
+        text: "The January to March 2027 figure is 26% higher than the one before it. On a default tariff the price is reset four times a year whether you act on it or not.",
+      },
+      { type: "h", text: "What each supplier is charging" },
+      {
+        type: "p",
+        text: "No ranking, no referral fee, no affiliate link, and the list is alphabetical. The rates below are the suppliers' own published figures, for the region and date in the last column. Every supplier prices by region and by payment method, so read them as the shape of the market rather than a quote for your address.",
+      },
+      {
+        type: "table",
+        head: [
+          "Supplier and tariff",
+          "Type",
+          "Electricity, unit and standing",
+          "Gas, unit and standing",
+          "Where and when",
+        ],
+        rows: [
+          [
+            "British Gas, Standard Variable",
+            "Variable",
+            "26.613p per kWh, 51.835p a day",
+            "7.534p per kWh, 27.942p a day",
+            "Eastern, effective 1 October 2026",
+          ],
+          [
+            "Octopus Energy, Flexible Octopus",
+            "Variable",
+            "26.60p per kWh, 41.39p a day",
+            "8.15p per kWh, 29.24p a day",
+            "London, read 24 November 2026",
+          ],
+          [
+            "Octopus Energy, 18M Fixed November 2026 v3",
+            "Fixed, 18 months",
+            "27.01p per kWh, 41.39p a day",
+            "9.23p per kWh, 29.24p a day",
+            "London, read 24 November 2026",
+          ],
+          [
+            "Octopus Energy, 12M Fixed November 2026 v3",
+            "Fixed, 12 months",
+            "28.09p per kWh, 41.39p a day",
+            "9.54p per kWh, 29.24p a day",
+            "London, read 24 November 2026",
+          ],
+        ],
+      },
+      {
+        type: "p",
+        text: "Both Octopus fixes price above the variable tariff beside them. A fix is a wager that the cap rises past it, and a variable tariff is a wager that it does not. The standing charge is the quieter half of the comparison, and on a low-use household it can decide the answer on its own.",
+      },
+      {
+        type: "p",
+        text: "Where a supplier publishes nothing we can quote against a named region, the honest answer is their own tariff page, which prices against your postcode. These are eight of the larger suppliers, in alphabetical order, with no preference between them:",
+      },
+      {
+        type: "links",
+        items: [
+          {
+            label: "British Gas",
+            url: "https://www.britishgas.co.uk/energy/gas-and-electricity.html",
+            note: "Variable and fixed tariffs, priced by postcode.",
+          },
+          {
+            label: "E.ON Next",
+            url: "https://www.eonnext.com/electricity-and-gas/tariff-prices",
+            note: "Next Flex prices by region, and the fixed tariffs on sale.",
+          },
+          {
+            label: "EDF",
+            url: "https://www.edfenergy.com/",
+            note: "Standard variable and fixed tariffs, priced by postcode.",
+          },
+          {
+            label: "Good Energy",
+            url: "https://www.goodenergy.co.uk/",
+            note: "Standard variable and fixed tariffs, with a renewable supply.",
+          },
+          {
+            label: "Octopus Energy",
+            url: "https://octopus.energy/tariffs/",
+            note: "Every Octopus tariff, including Agile, Go, Flux and Tracker.",
+          },
+          {
+            label: "OVO Energy",
+            url: "https://www.ovoenergy.com/home-energy-plans/standard-variable-rate-tariffs",
+            note: "Simpler Energy, the standard variable tariff, and the fixes beside it.",
+          },
+          {
+            label: "Scottish Power",
+            url: "https://www.scottishpower.co.uk/",
+            note: "Standard variable and fixed tariffs, priced by postcode.",
+          },
+          {
+            label: "So Energy",
+            url: "https://www.so.energy/",
+            note: "Variable and fixed tariffs, including a wholesale tracker.",
+          },
+        ],
+      },
+      {
+        type: "p",
+        text: "Rates change without notice. The date against a figure is when it was read, not a promise that it is still on sale, and no rate on this page is an offer from Helios.",
+      },
+
       { type: "h", text: "The Smart Export Guarantee" },
       {
         type: "p",
@@ -717,7 +878,7 @@ export const ARTICLES: Article[] = [
         text: "Read the end date, the exit fee and the fair-use clause. The rate on the comparison site is the least durable part of the deal.",
       },
     ],
-    sources: [SRC_SEG, SRC_CAP],
+    sources: [SRC_CAP_RATES, SRC_CAP_NEWS, SRC_BG_SVT, SRC_OCTOPUS, SRC_SEG],
     tool: { href: "/ecosystem/", label: "Compare tariffs against your load" },
     related: ["storage-economics", "running-costs"],
   },
