@@ -46,7 +46,7 @@ const ELECTRIC_USAGE_OPTIONS = [
 const GAS_USAGE_HINT =
   "Ofgem's 2026 bands put a gas-heated home at 2,500 kWh of electricity a year: 1,600 low, 3,800 high. Gas is not part of this model, and an electric car is modelled separately.";
 const ELECTRIC_USAGE_HINT =
-  "No gas means heating and hot water sit on the electricity bill. The table's all-electric 4-5 bed heat pump case is 8,000 to 11,800 kWh a year; 5,800 kWh is the smaller-home case this model already used. Your meter reading beats any average.";
+  "No gas means heating and hot water sit on the electricity bill. An all-electric 4-5 bed home with a heat pump uses 8,000 to 11,800 kWh a year; 5,800 kWh is the smaller-home case this model already used. Your meter reading beats any average.";
 
 function ProfileChart({ season, input }: { season: Season; input: Parameters<typeof simulateDay>[0] }) {
   const day = useMemo(() => simulateDay(input, season), [input, season]);
