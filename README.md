@@ -42,11 +42,11 @@ Outputs: module count, kWp, annual generation, return per year and payback, plus
 
 ### Solar and grant calculator (`/solar-calculator/`)
 
-Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs. Roof type is picked from a grid of line drawings, one per profile, rather than a text-only list, so the shape and where its planes fall are visible before the figures change.
+Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs. Roof type is picked from a grid of line drawings, one per profile, rather than a text-only list, so the shape and where its planes fall are visible before the figures change. Electricity use can be entered per year, month or day, converting to the annual figure the model runs on, with Ofgem's 2026 typical values (1,600, 2,500 and 3,800 kWh) cited beside the field.
 
 ### Ecosystem simulator (`/ecosystem/`)
 
-Solar, battery and EV charging modelled together across a day and a year, with a state-of-charge chart and the ability to compare scenarios. Accepts query parameters from the other tools, so a design can be carried into a fuller model.
+Solar, battery and EV charging modelled together across a day and a year, with a state-of-charge chart and the ability to compare scenarios. Accepts query parameters from the other tools, so a design can be carried into a fuller model. Household usage offers Ofgem's 2026 bands, relabelled by heating type, plus a modelled heat pump case, and any figure can be typed per year, month or day.
 
 ### Quote checker (`/quote-checker/`)
 

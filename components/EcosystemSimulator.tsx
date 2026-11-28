@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import UsageEntry from "./UsageEntry";
 import {
   BATTERY_SIZES,
   ENERGY,
@@ -24,13 +25,16 @@ const gbp = new Intl.NumberFormat("en-GB", {
 });
 const number = new Intl.NumberFormat("en-GB");
 
+// Ofgem's Typical Domestic Consumption Values from 1 July 2026 are 1,600,
+// 2,500 and 3,800 kWh a year for single-rate electricity. They describe homes
+// without electric heating or an electric car, which is why the heat pump case
+// is a modelled figure on top rather than a published band: the high band plus
+// about 2,000 kWh for space heating and hot water at a seasonal COP near 3.
 const USAGE_OPTIONS = [
-  { kwh: 1800, label: "1,800 kWh - small flat, one occupant" },
-  { kwh: 2000, label: "2,000 kWh - small flat" },
-  { kwh: 2900, label: "2,900 kWh - typical flat" },
-  { kwh: 3500, label: "3,500 kWh - the shared default" },
-  { kwh: 4300, label: "4,300 kWh - typical house" },
-  { kwh: 5800, label: "5,800 kWh - larger home" },
+  { kwh: 1600, label: "1,600 kWh - small home" },
+  { kwh: 2500, label: "2,500 kWh - typical home" },
+  { kwh: 3800, label: "3,800 kWh - larger home" },
+  { kwh: 5800, label: "5,800 kWh - heat pump" },
 ];
 
 function ProfileChart({ season, input }: { season: Season; input: Parameters<typeof simulateDay>[0] }) {
@@ -143,7 +147,7 @@ export default function EcosystemSimulator() {
   const [azimuth, setAzimuth] = useState(180);
   const [pitch, setPitch] = useState(35);
   const [batteryKwh, setBatteryKwh] = useState(9.5);
-  const [annualUsageKwh, setAnnualUsageKwh] = useState(2000);
+  const [annualUsageKwh, setAnnualUsageKwh] = useState(2500);
   const [evOn, setEvOn] = useState(true);
   const [evKwhPerDay, setEvKwhPerDay] = useState(7);
   // The standard tariff is the shared assumption the other two tools use.
@@ -165,7 +169,9 @@ export default function EcosystemSimulator() {
       setPitch(Math.min(60, Math.max(0, Math.round(incomingPitch))));
     }
     const incomingUsage = Number(params.get("usage"));
-    if (USAGE_OPTIONS.some((option) => option.kwh === incomingUsage)) setAnnualUsageKwh(incomingUsage);
+    if (Number.isFinite(incomingUsage) && incomingUsage > 0) {
+      setAnnualUsageKwh(Math.min(30000, Math.max(100, Math.round(incomingUsage))));
+    }
   }, []);
 
   const input = useMemo(
@@ -573,24 +579,15 @@ export default function EcosystemSimulator() {
             </div>
 
             <div>
-              <label
-                htmlFor="usage"
-                className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
-              >
-                Household usage
-              </label>
-              <select
+              <UsageEntry
                 id="usage"
-                value={annualUsageKwh}
-                onChange={(event) => setAnnualUsageKwh(Number(event.target.value))}
-                className="mt-2 h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base text-helios-dark outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
-              >
-                {USAGE_OPTIONS.map((option) => (
-                  <option key={option.kwh} value={option.kwh}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                label="Household usage"
+                annualKwh={annualUsageKwh}
+                onChange={setAnnualUsageKwh}
+                presets={USAGE_OPTIONS}
+                className="mt-2"
+                hint="Ofgem's 2026 bands put a typical home at 2,500 kWh a year: 1,600 low, 3,800 high, before electric heating or a car. The heat pump option adds about 2,000 kWh, modelled rather than published. An electric car is modelled separately."
+              />
             </div>
           </div>
         </section>

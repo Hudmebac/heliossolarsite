@@ -10,6 +10,7 @@ import {
   type RoofTypeId,
 } from "@/lib/roof-design";
 import RoofTypeDiagram from "./RoofTypeDiagram";
+import UsageEntry from "./UsageEntry";
 import { RATES, assessGrants, calculate } from "@/lib/solar-calculator";
 
 const gbp = new Intl.NumberFormat("en-GB", {
@@ -361,31 +362,28 @@ export default function SolarCalculator() {
             </p>
           </div>
 
-          <div className="mt-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor="calc-usage" className="text-xs text-helios-dark/70">
-                Annual electricity use
-              </label>
-              <output htmlFor="calc-usage" className="font-serif text-base">
-                {number.format(usage)} kWh
-              </output>
-            </div>
-            <input
-              id="calc-usage"
-              type="range"
-              min={1000}
-              max={12000}
-              step={100}
-              value={usage}
-              onChange={(event) => setUsage(Number(event.target.value))}
-              className="mt-2 h-10 w-full cursor-pointer accent-helios-dark"
-              aria-describedby="calc-usage-hint"
-            />
-            <p id="calc-usage-hint" className="mt-1 text-xs text-helios-dark/60">
-              From your last bill. A typical UK household uses about 2,700 kWh a year, more with a heat
-              pump or an electric car.
-            </p>
-          </div>
+          <UsageEntry
+            id="calc-usage"
+            label="Electricity use"
+            annualKwh={usage}
+            onChange={setUsage}
+            className="mt-4"
+            hint={
+              <>
+                From your last bill or meter.{" "}
+                <a
+                  href="https://www.ofgem.gov.uk/consultation/review-typical-domestic-consumption-values"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-underline"
+                >
+                  Ofgem&apos;s 2026 values
+                </a>{" "}
+                put a typical home at 2,500 kWh a year, with 1,600 low and 3,800 high, before electric
+                heating or a car.
+              </>
+            }
+          />
         </fieldset>
 
         <fieldset className="border border-helios-dark/10 bg-helios-surface p-4 sm:p-5">
