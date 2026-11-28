@@ -43,6 +43,10 @@ export const ENERGY = {
   // Capacity fade, as a share of the starting capacity lost each year. Our own
   // assumption, not a warranty figure: it leaves about 82% capacity at ten years.
   batteryFadePerYear: 0.02,
+  // Whether a replacement pack starts back at full capacity. An assumption: the
+  // alternative, a second pack inheriting the first one's fade, is worse for the
+  // buyer and would make every replacement result identical or later.
+  batteryFadeResetsOnReplacement: true,
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
   carbonFactor: 0.13096,
   vatAfterRelief: 0.05,
@@ -627,6 +631,47 @@ export function batteryPaybackYears(
         ? Infinity
         : Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
   return years <= maxYears ? years : Infinity;
+}
+
+// Years until a battery and the replacements bought at each pack life have repaid
+// themselves, with the saving fading inside each pack. The replacement is priced
+// at the same rate as the first pack and, by assumption, starts back at full
+// capacity; with that reset each pack earns the same, so a second pack repays at
+// its own year plus the first pack's payback and never rescues a size that the
+// first pack could not repay. Returns Infinity if the array's life ends first.
+export function batteryPaybackWithReplacement(
+  capital: number,
+  firstYearSaving: number,
+  options: { fade?: number; lifeYears?: number; horizonYears?: number } = {},
+): number {
+  if (capital <= 0 || firstYearSaving <= 0) return 0;
+  const fade = Math.min(0.5, Math.max(0, options.fade ?? ENERGY.batteryFadePerYear));
+  const life = Math.max(1, Math.floor(options.lifeYears ?? ENERGY.batteryLifetimeYears));
+  const horizon = Math.max(
+    1,
+    Math.floor(options.horizonYears ?? Math.min(ENERGY.lifetimeYears, life * 2)),
+  );
+
+  // The question is whether every pack bought over the horizon repays, so the
+  // answer only counts once the last of them is in. Comparing earlier would say
+  // "repaid" at the year the first pack alone broke even.
+  const totalPacks = 1 + Math.floor((horizon - 1) / life);
+  const spend = capital * totalPacks;
+
+  let packs = 1;
+  let capacity = 1;
+  let saved = 0;
+  for (let year = 1; year <= horizon; year += 1) {
+    const packsBought = 1 + Math.floor((year - 1) / life);
+    if (packsBought > packs) {
+      packs = packsBought;
+      if (ENERGY.batteryFadeResetsOnReplacement) capacity = 1;
+    }
+    saved += firstYearSaving * capacity;
+    if (packs === totalPacks && saved >= spend) return year;
+    capacity *= 1 - fade;
+  }
+  return Infinity;
 }
 
 // The battery line on its own. A caller that only prices storage should not have

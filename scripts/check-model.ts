@@ -13,6 +13,7 @@ import {
   ENERGY,
   azimuthFactor,
   batteryCost,
+  batteryPaybackWithReplacement,
   batteryPaybackYears,
   modelSystem,
   pitchFactor,
@@ -364,6 +365,46 @@ check(
   "a cheap-window household repays a 2 kWh battery inside its life",
   paysBack > 0 && paysBack <= batteryLife,
   `${paysBack.toFixed(1)} years against a ${batteryLife}-year life`,
+);
+
+// 15. A second pack, bought at the pack's life and priced the same, is modelled.
+// Because the replacement resets the fade, each pack earns the same, so two packs
+// repay a life after one does and cannot rescue a size that one pack misses.
+function batteryPaybackPair(
+  kwp: number,
+  usage: number,
+  tariffId: "standard" | "intelligent" | "flux",
+  batteryKwh: number,
+): { single: number; double: number } {
+  const none = simulateYear({ kwp, batteryKwh: 0, annualUsageKwh: usage, evKwhPerDay: 0, tariffId });
+  const fitted = simulateYear({
+    kwp,
+    batteryKwh,
+    annualUsageKwh: usage,
+    evKwhPerDay: 0,
+    tariffId,
+  });
+  const gain = fitted.savings - none.savings;
+  if (gain <= 0) return { single: 0, double: 0 };
+  const capital = batteryCost(batteryKwh);
+  return {
+    single: batteryPaybackYears(capital, gain, { maxYears: batteryLife }),
+    double: batteryPaybackWithReplacement(capital, gain),
+  };
+}
+
+const pair = batteryPaybackPair(4, 5000, "intelligent", 2);
+check(
+  "a second pack repays a life after the first",
+  Number.isFinite(pair.double) && Math.abs(pair.double - (pair.single + batteryLife)) <= 1,
+  `${pair.double} years for two packs against ${pair.single.toFixed(1)} for one`,
+);
+
+const missed = batteryPaybackPair(4.3, 2500, "standard", 2);
+check(
+  "a second pack does not rescue a size that misses",
+  missed.double === Infinity,
+  `${missed.double === Infinity ? "never" : `${missed.double.toFixed(0)} years`} with two packs`,
 );
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

@@ -17,6 +17,7 @@ import {
   MONTH_LABELS,
   TARIFFS,
   batteryCost as batteryCostFor,
+  batteryPaybackWithReplacement,
   batteryPaybackYears,
   batterySweep,
   recommendedBattery,
@@ -284,6 +285,24 @@ export default function EcosystemSimulator() {
     .filter((row) => Number.isFinite(row.years))
     .sort((a, b) => a.years - b.years)[0];
 
+  // Two packs, the second bought at the pack's life, priced at the same rate and
+  // (an assumption) back at full capacity. This is what answers whether buying
+  // twice can repay at all, so it is computed even when one pack cannot.
+  const twoPackYears = (option: { kwh: number; savings: number }) => {
+    const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
+    return option.kwh > 0 && gain > 0
+      ? batteryPaybackWithReplacement(batteryCapital(option.kwh), gain, {
+          lifeYears: batteryLifeYears,
+          horizonYears: Math.min(ENERGY.lifetimeYears, batteryLifeYears * 2),
+        })
+      : Infinity;
+  };
+  const bestTwoPack = sweepWithCurrent
+    .filter((option) => option.kwh > 0)
+    .map((option) => ({ kwh: option.kwh, years: twoPackYears(option) }))
+    .filter((row) => Number.isFinite(row.years))
+    .sort((a, b) => a.years - b.years)[0];
+
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
   // 0%, which is the best case the scheme page allows.
@@ -490,8 +509,20 @@ export default function EcosystemSimulator() {
           </p>
 
           <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
-            Payback is counted over one pack's life, and a replacement at year {batteryLifeYears} is not
-            priced. Never means not inside that life, not never at all.
+            Payback in the table is counted over one pack's life. Never means not inside that life, not
+            never at all.{" "}
+            {bestTwoPack ? (
+              <>
+                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
+                full capacity, repays the pair by year {bestTwoPack.years} at {bestTwoPack.kwh} kWh.
+              </>
+            ) : (
+              <>
+                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
+                full capacity, still leaves no size repaying inside the array's{" "}
+                {ENERGY.lifetimeYears} years.
+              </>
+            )}
           </p>
 
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
@@ -626,7 +657,8 @@ export default function EcosystemSimulator() {
               with {ENERGY.batteryLifetimeYears} years, and the verdict above judges payback over the
               shorter of that and the array's {ENERGY.lifetimeYears}. Capacity fades{" "}
               {Math.round(ENERGY.batteryFadePerYear * 100)}% a year, so each year's saving is counted at
-              the faded capacity.
+              the faded capacity. A second pack at that point is priced at the same rate and assumed to
+              start back at full capacity.
             </li>
             <li>
               EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the
