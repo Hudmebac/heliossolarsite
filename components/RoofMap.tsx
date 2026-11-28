@@ -34,6 +34,9 @@ type Props = {
   rotation: number;
   azimuth: number;
   onRotate: (rotation: number) => void;
+  // Place and street names drawn over the imagery. On by default, because a
+  // satellite view alone leaves a household guessing which town they are in.
+  showLabels: boolean;
 };
 
 const M_PER_DEG_LAT = 110574;
@@ -74,6 +77,12 @@ function angleApart(a: number, b: number): number {
 
 const TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+// Esri's reference layers draw place and street names as transparent tiles over
+// the imagery. They stay separate layers so the household can turn them off.
+const LABEL_TILE_URLS = [
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+];
 const GOLD = "#D4AF37";
 const ZONE_COLOUR = "#7dd3a0";
 
@@ -103,6 +112,7 @@ export default function RoofMap({
   rotation,
   azimuth,
   onRotate,
+  showLabels,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [leaflet, setLeaflet] = useState<typeof LeafletNS | null>(null);
@@ -116,6 +126,7 @@ export default function RoofMap({
   const rotateRef = useRef<LeafletNS.LayerGroup | null>(null);
   const handleRef = useRef<LeafletNS.Marker | null>(null);
   const handleLineRef = useRef<LeafletNS.Polyline | null>(null);
+  const labelLayersRef = useRef<LeafletNS.TileLayer[]>([]);
   const placeHandleRef = useRef<(() => void) | null>(null);
   const draggingHandle = useRef(false);
 
@@ -193,8 +204,14 @@ export default function RoofMap({
         maxZoom: 20,
         maxNativeZoom: 19,
         attribution:
-          '&copy; <a href="https://www.esri.com/" target="_blank" rel="noreferrer">ESRI</a> imagery | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors | Helios UK',
+          '&copy; <a href="https://www.esri.com/" target="_blank" rel="noreferrer">ESRI</a> imagery and labels | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors | Helios UK',
       }).addTo(map);
+
+      // Built here and added by the visibility effect below, which also runs
+      // once on mount.
+      labelLayersRef.current = LABEL_TILE_URLS.map((url) =>
+        L.tileLayer(url, { maxZoom: 20, maxNativeZoom: 19 }),
+      );
 
       L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 
@@ -261,8 +278,20 @@ export default function RoofMap({
       handleRef.current = null;
       handleLineRef.current = null;
       placeHandleRef.current = null;
+      labelLayersRef.current = [];
     };
   }, []);
+
+  // Labels belong over the imagery but under the roof outlines, so a street name
+  // can never cover a panel.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || labelLayersRef.current.length === 0) return;
+    for (const layer of labelLayersRef.current) {
+      if (showLabels) layer.addTo(map);
+      else map.removeLayer(layer);
+    }
+  }, [showLabels, leaflet]);
 
   // Detected building outlines.
   useEffect(() => {

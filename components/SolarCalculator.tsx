@@ -12,6 +12,15 @@ import {
 import RoofTypeDiagram from "./RoofTypeDiagram";
 import UsageEntry from "./UsageEntry";
 import { RATES, assessGrants, calculate } from "@/lib/solar-calculator";
+import {
+  ELECTRIC_USAGE_HINT,
+  ELECTRIC_USAGE_PRESETS,
+  ENERGY,
+  GAS_USAGE_HINT,
+  GAS_USAGE_PRESETS,
+  OFGEM_TDCV_URL,
+  usageWhenSwitchingHeating,
+} from "@/lib/energy";
 
 const gbp = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -55,7 +64,7 @@ export default function SolarCalculator() {
   const [azimuth, setAzimuth] = useState(180);
   const [pitch, setPitch] = useState(35);
   const [irradiance, setIrradiance] = useState(2.8);
-  const [usage, setUsage] = useState(3500);
+  const [usage, setUsage] = useState<number>(ENERGY.defaultAnnualUsage);
 
   const [country, setCountry] = useState<Country>("england-wales");
   const [heating, setHeating] = useState<Heating>("mains-gas");
@@ -109,6 +118,36 @@ export default function SolarCalculator() {
   function setPanels(value: number) {
     setCount(Math.min(60, Math.max(1, Math.round(value))));
   }
+
+  // The heating selector decides which typical-household list is offered, so an
+  // electric-heating home is never shown gas-sized averages. The figures and the
+  // switching rule come from the shared model, the same ones the simulator uses.
+  const gasHeated = heating !== "electric";
+
+  function chooseHeating(next: Heating) {
+    if (next === heating) return;
+    const toGas = next !== "electric";
+    setHeating(next);
+    // A figure still sitting on a preset moves with the heating. The opening
+    // 3,500 kWh is not one of them, so it moves too; a typed reading does not.
+    setUsage((current) =>
+      !toGas && current === ENERGY.defaultAnnualUsage
+        ? 8000
+        : usageWhenSwitchingHeating(current, toGas),
+    );
+  }
+
+  // One anchor for both gas-heated hints, so the link copy cannot drift apart.
+  const ofgemLink = (
+    <a
+      href={OFGEM_TDCV_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="link-underline"
+    >
+      Ofgem&apos;s 2026 values
+    </a>
+  );
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
@@ -379,21 +418,22 @@ export default function SolarCalculator() {
             label="Electricity use"
             annualKwh={usage}
             onChange={setUsage}
+            presets={gasHeated ? GAS_USAGE_PRESETS : ELECTRIC_USAGE_PRESETS}
             className="mt-4"
             hint={
-              <>
-                From your last bill or meter.{" "}
-                <a
-                  href="https://www.ofgem.gov.uk/consultation/review-typical-domestic-consumption-values"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link-underline"
-                >
-                  Ofgem&apos;s 2026 values
-                </a>{" "}
-                put a typical home at 2,500 kWh a year, with 1,600 low and 3,800 high, before electric
-                heating or a car.
-              </>
+              heating === "none" ? (
+                <>
+                  No heating to replace, so only lighting, appliances and hot water are counted.{" "}
+                  {ofgemLink} put a gas-heated home at 2,500 kWh a year, with 1,600 low and 3,800
+                  high.
+                </>
+              ) : gasHeated ? (
+                <>
+                  From your last bill or meter. {GAS_USAGE_HINT} {ofgemLink}.
+                </>
+              ) : (
+                <>From your last bill or meter. {ELECTRIC_USAGE_HINT}</>
+              )
             }
           />
         </fieldset>
@@ -439,7 +479,7 @@ export default function SolarCalculator() {
             <select
               id="calc-heating"
               value={heating}
-              onChange={(event) => setHeating(event.target.value as Heating)}
+              onChange={(event) => chooseHeating(event.target.value as Heating)}
               className="mt-1 h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark"
             >
               <option value="mains-gas">Mains gas</option>

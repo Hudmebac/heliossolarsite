@@ -32,7 +32,8 @@ export const ENERGY = {
   batteryUsableShare: 0.9,
   evKwhPerMile: 0.3,
   evChargeRateKw: 7.4,
-  // Used by the roof designer, which has no usage input of its own.
+  // Used by the roof designer, which has no usage input of its own, and as the
+  // calculator's opening figure.
   defaultAnnualUsage: 3500,
   lifetimeYears: 25,
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
@@ -128,6 +129,47 @@ export function tariffById(id: TariffId): Tariff {
 }
 
 export const BATTERY_SIZES = [0, 2, 5, 9.5, 15, 20];
+
+// ---------- typical household electricity ----------
+//
+// Ofgem's Typical Domestic Consumption Values from 1 July 2026 are 1,600,
+// 2,500 and 3,800 kWh a year for single-rate electricity in gas-heated homes.
+// A home without gas carries its heating on the electricity bill, so it gets a
+// different list: the 5,800 kWh case the model already used, plus the table's
+// all-electric 4-5 bed heat pump range of 8,000 to 11,800 kWh.
+//
+// Both lists live here because the calculator and the simulator ask the same
+// question of the same household, and must offer the same answers.
+export type UsagePreset = { kwh: number; label: string };
+
+export const GAS_USAGE_PRESETS: UsagePreset[] = [
+  { kwh: 1600, label: "1,600 kWh - small home" },
+  { kwh: 2500, label: "2,500 kWh - typical home" },
+  { kwh: 3800, label: "3,800 kWh - larger home" },
+];
+
+export const ELECTRIC_USAGE_PRESETS: UsagePreset[] = [
+  { kwh: 5800, label: "5,800 kWh - heat pump, smaller home" },
+  { kwh: 8000, label: "8,000 kWh - all-electric, large home" },
+  { kwh: 11800, label: "11,800 kWh - all-electric, high use" },
+];
+
+export const GAS_USAGE_HINT =
+  "Ofgem's 2026 bands put a gas-heated home at 2,500 kWh of electricity a year: 1,600 low, 3,800 high. Gas is not part of this model, and an electric car is modelled separately.";
+export const ELECTRIC_USAGE_HINT =
+  "No gas means heating and hot water sit on the electricity bill. An all-electric 4-5 bed home with a heat pump uses 8,000 to 11,800 kWh a year; 5,800 kWh is the smaller-home case this model already used. Your meter reading beats any average.";
+export const OFGEM_TDCV_URL =
+  "https://www.ofgem.gov.uk/consultation/review-typical-domestic-consumption-values";
+
+// What the figure should become when a household switches between gas and
+// electric heating. Only a figure that is still one of the offered presets is
+// replaced: anything typed from a meter is the household's own reading and is
+// left alone.
+export function usageWhenSwitchingHeating(currentKwh: number, toGas: boolean): number {
+  if (toGas && ELECTRIC_USAGE_PRESETS.some((preset) => preset.kwh === currentKwh)) return 2500;
+  if (!toGas && GAS_USAGE_PRESETS.some((preset) => preset.kwh === currentKwh)) return 8000;
+  return currentKwh;
+}
 
 // ---------- the half-hourly model ----------
 

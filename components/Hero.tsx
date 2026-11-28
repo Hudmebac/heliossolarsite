@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import HeroScene from "./HeroScene";
 
 const stagger = {
   hidden: {},
@@ -14,8 +15,17 @@ const item = {
 
 export default function Hero() {
   return (
-    <section className="border-b border-helios-dark/10">
-      <div className="mx-auto max-w-6xl px-6 pb-20 pt-16 sm:pt-24">
+    <section className="relative isolate overflow-hidden border-b border-helios-dark/10">
+      {/* The scene is decorative and sits behind a scrim, so the copy keeps its
+          contrast at every hour of the loop. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        {/* Below the tablet breakpoint the copy fills the width, so the scene is
+            left out rather than drawn through the paragraph. */}
+        <HeroScene className="hero-scene-mask absolute inset-y-0 right-0 hidden h-full w-[46%] sm:block" />
+        <div className="absolute inset-0 hidden bg-gradient-to-r from-helios-slate via-helios-slate/80 to-transparent sm:block" />
+      </div>
+
+      <div className="relative mx-auto max-w-6xl px-6 pb-20 pt-16 sm:pt-24">
         <motion.div variants={stagger} initial="hidden" animate="show">
           <motion.p variants={item} className="eyebrow">
             Independent energy intelligence · United Kingdom
@@ -59,7 +69,7 @@ export default function Hero() {
           >
             {[
               ["No commissions", "We take no payment from installers, at any point."],
-              ["Dated evidence", "Every figure carries the date it was true."],
+              ["Dated evidence", "Every source is stamped with the day we read it, not just the year."],
               ["Published ranges", "The assumption is shown, not buried."],
             ].map(([term, description]) => (
               <div key={term}>
@@ -68,6 +78,10 @@ export default function Hero() {
               </div>
             ))}
           </motion.dl>
+
+          <motion.p variants={item} className="mt-6 text-xs leading-relaxed text-helios-dark/60">
+            The whole site was last checked on 28 November 2026.
+          </motion.p>
         </motion.div>
       </div>
     </section>

@@ -121,6 +121,9 @@ export default function RoofDesigner() {
 
   // manual design: the same model, without any roof geometry
   const [mode, setMode] = useState<"map" | "manual" | "size">("map");
+  // Town and street names over the satellite imagery. On by default; a household
+  // that finds them cluttered can turn them off for the session.
+  const [showLabels, setShowLabels] = useState(true);
   const [manualCount, setManualCount] = useState(12);
   const [pitchOverride, setPitchOverride] = useState<number | null>(null);
   // a roof the user measures themselves, in metres
@@ -638,7 +641,21 @@ export default function RoofDesigner() {
                 setRotation(value);
                 resetCount();
               }}
+              showLabels={showLabels}
             />
+
+            <label
+              title="Show town and street names on the map"
+              className="absolute right-3 top-3 z-[500] inline-flex min-h-[36px] cursor-pointer items-center gap-2 border border-helios-slate/25 bg-helios-dark/85 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-helios-slate backdrop-blur-sm"
+            >
+              <input
+                type="checkbox"
+                checked={showLabels}
+                onChange={(event) => setShowLabels(event.target.checked)}
+                className="h-4 w-4 accent-helios-gold"
+              />
+              Labels
+            </label>
 
             <div
               aria-hidden

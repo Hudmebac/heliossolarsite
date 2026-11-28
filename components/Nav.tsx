@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { focusables, trapTab } from "@/lib/focus-trap";
 import ThemeSwitcher from "./ThemeSwitcher";
 
-const LINKS = [
+type NavLink = { href: string; label: string; icon?: string };
+
+const LINKS: NavLink[] = [
   { href: "/#ethos", label: "Ethos" },
   { href: "/#method", label: "Method" },
   { href: "/roof-designer/", label: "Roof designer" },
@@ -14,7 +16,15 @@ const LINKS = [
   { href: "/library/", label: "Library" },
 ];
 
-const QUOTE_LINK = { href: "/quote-checker/", label: "Check a quote" };
+const QUOTE_LINK: NavLink = { href: "/quote-checker/", label: "Check a quote" };
+// The heart with solar rays sits beside the quote check so support for the work
+// is one click away rather than buried in the footer. The label appears once
+// there is room for it; below that the image carries the link on its own.
+const SUPPORT_LINK: NavLink = {
+  href: "/support/",
+  label: "Support Helios",
+  icon: "/brand/support-heart.svg",
+};
 
 export default function Nav() {
   const [open, setOpen] = useState(false);
@@ -97,6 +107,27 @@ export default function Nav() {
             >
               {QUOTE_LINK.label}
             </a>
+            <a
+              href={SUPPORT_LINK.href}
+              aria-current={isCurrent(SUPPORT_LINK.href) ? "page" : undefined}
+              aria-label={SUPPORT_LINK.label}
+              title={SUPPORT_LINK.label}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 transition hover:border-helios-gold hover:text-helios-dark ${
+                isCurrent(SUPPORT_LINK.href)
+                  ? "border-helios-gold bg-helios-gold/10 text-helios-dark"
+                  : "border-helios-dark/15 text-helios-dark/70"
+              }`}
+            >
+              <img
+                src={SUPPORT_LINK.icon}
+                alt=""
+                aria-hidden="true"
+                width={20}
+                height={20}
+                className="h-5 w-5"
+              />
+              <span className="hidden xl:inline">Support</span>
+            </a>
           </nav>
 
           <ThemeSwitcher />
@@ -127,7 +158,7 @@ export default function Nav() {
           className="border-t border-helios-dark/10 bg-helios-slate px-4 pb-4 lg:hidden"
         >
           <ul className="divide-y divide-helios-dark/10">
-            {[...LINKS, QUOTE_LINK].map((link) => {
+            {[...LINKS, QUOTE_LINK, SUPPORT_LINK].map((link) => {
               const current = isCurrent(link.href);
               return (
                 <li key={`${link.href}-${link.label}`}>
@@ -139,7 +170,19 @@ export default function Nav() {
                       current ? "text-helios-dark" : "text-helios-dark/80"
                     }`}
                   >
-                    <span>{link.label}</span>
+                    <span className="flex items-center gap-2">
+                      {link.icon ? (
+                        <img
+                          src={link.icon}
+                          alt=""
+                          aria-hidden="true"
+                          width={20}
+                          height={20}
+                          className="h-5 w-5"
+                        />
+                      ) : null}
+                      {link.label}
+                    </span>
                     {current && (
                       <span aria-hidden className="text-xs text-helios-gold">
                         current
