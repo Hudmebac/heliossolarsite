@@ -50,7 +50,7 @@ export default function Hero() {
         <dl className="mt-6 grid gap-6 text-sm sm:grid-cols-3">
           {[
             ["No commissions", "We take no payment from installers, at any point."],
-            ["Dated evidence", "Every source is stamped with the day we read it, not just the year."],
+            ["Dated evidence", "Every source carries the date we last read it."],
             ["Published ranges", "The assumption is shown, not buried."],
           ].map(([term, description]) => (
             <div key={term}>
@@ -61,7 +61,8 @@ export default function Hero() {
         </dl>
 
         <p className="mt-6 text-xs leading-relaxed text-helios-dark/60">
-          The whole site was last checked on 28 November 2026.
+          Those sources are revisited regularly, so what you read here stays as current as we can
+          make it.
         </p>
       </div>
     </section>
