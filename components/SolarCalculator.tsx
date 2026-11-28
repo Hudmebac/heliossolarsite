@@ -9,6 +9,7 @@ import {
   type PanelWattage,
   type RoofTypeId,
 } from "@/lib/roof-design";
+import RoofTypeDiagram from "./RoofTypeDiagram";
 import { RATES, assessGrants, calculate } from "@/lib/solar-calculator";
 
 const gbp = new Intl.NumberFormat("en-GB", {
@@ -107,26 +108,34 @@ export default function SolarCalculator() {
           </legend>
 
           <div className="mt-2">
-            <label htmlFor="calc-roof" className="text-xs text-helios-dark/70">
+            <p id="calc-roof-label" className="text-xs text-helios-dark/70">
               Roof type
-            </label>
-            <select
-              id="calc-roof"
-              value={roofType}
-              onChange={(event) => {
-                const next = event.target.value as RoofTypeId;
-                setRoofType(next);
-                const found = ROOF_PROFILES.find((candidate) => candidate.id === next);
-                if (found) setPitch(found.pitch);
-              }}
-              className="mt-1 h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark"
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="calc-roof-label"
+              className="mt-2 grid grid-cols-3 gap-2"
             >
               {ROOF_PROFILES.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
+                <label key={option.id} className="group cursor-pointer">
+                  <input
+                    type="radio"
+                    name="calc-roof"
+                    value={option.id}
+                    checked={roofType === option.id}
+                    onChange={() => {
+                      setRoofType(option.id);
+                      setPitch(option.pitch);
+                    }}
+                    className="peer sr-only"
+                  />
+                  <span className="pointer-events-none flex h-full flex-col items-center justify-between gap-1 border border-helios-dark/15 bg-helios-surface px-1 pb-2 pt-2 text-helios-dark/70 transition group-hover:border-helios-dark/40 peer-checked:border-helios-dark peer-checked:bg-helios-slate peer-checked:text-helios-dark peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-helios-dark">
+                    <RoofTypeDiagram type={option.id} className="h-12 w-full max-w-[76px]" />
+                    <span className="text-center text-[11px] leading-tight">{option.label}</span>
+                  </span>
+                </label>
               ))}
-            </select>
+            </div>
             <p className="mt-1 text-xs text-helios-dark/60">
               {profile.suitability} suitability. {profile.pitch}° typical pitch,{" "}
               {Math.round(profile.usable * 100)}% of the plane usable.

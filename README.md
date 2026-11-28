@@ -42,7 +42,7 @@ Outputs: module count, kWp, annual generation, return per year and payback, plus
 
 ### Solar and grant calculator (`/solar-calculator/`)
 
-Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs.
+Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs. Roof type is picked from a grid of line drawings, one per profile, rather than a text-only list, so the shape and where its planes fall are visible before the figures change.
 
 ### Ecosystem simulator (`/ecosystem/`)
 
