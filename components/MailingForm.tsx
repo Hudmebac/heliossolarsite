@@ -11,6 +11,22 @@ const CONTACT_EMAIL = "heliosheggie@gmail.com";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
+// Netlify Forms exist only on the deployed Netlify site. Local dev and the
+// Freebuff preview serve the same markup from a plain server, which answers a
+// POST with the page itself, so a signup there can never be stored. Saying so
+// is kinder than telling someone to try again when retrying cannot work.
+function isPreviewCopy() {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host.endsWith(".freebuff.site") ||
+    host.endsWith(".local")
+  );
+}
+
 type Props = {
   // Where the signup came from, stored with the submission so list sources
   // can be told apart later.
@@ -24,6 +40,7 @@ export default function MailingForm({ source = "site", className = "" }: Props) 
   const [status, setStatus] = useState<Status>("idle");
   const [notice, setNotice] = useState("");
   const [fallback, setFallback] = useState(`mailto:${CONTACT_EMAIL}`);
+  const [previewOnly, setPreviewOnly] = useState(false);
 
   const emailId = `mailing-email-${uid}`;
   const nameId = `mailing-name-${uid}`;
@@ -48,6 +65,15 @@ export default function MailingForm({ source = "site", className = "" }: Props) 
       )}&body=${encodeURIComponent(`Please add ${email} to the Helios Intel mailing list.`)}`,
     );
 
+    if (isPreviewCopy()) {
+      setPreviewOnly(true);
+      setStatus("error");
+      setNotice(
+        "This preview copy cannot store signups. Join on the live site, or email us and we will add you by hand.",
+      );
+      return;
+    }
+
     setStatus("sending");
     setNotice("");
     try {
@@ -69,7 +95,7 @@ export default function MailingForm({ source = "site", className = "" }: Props) 
       if (!response.ok || !fromNetlify) throw new Error(`not handled ${response.status}`);
 
       setStatus("sent");
-      setNotice("Thanks. You are on the list, and you can leave with one message.");
+      setNotice("Thanks. You are now on the mailing list.");
       form.reset();
     } catch {
       setStatus("error");
@@ -163,12 +189,22 @@ export default function MailingForm({ source = "site", className = "" }: Props) 
       {status === "error" && (
         <div role="alert" className="border border-helios-dark/15 bg-helios-surface p-3">
           <p className="text-xs leading-relaxed text-red-800">{notice}</p>
-          <a
-            href={fallback}
-            className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full border border-helios-dark/25 px-4 text-xs font-medium text-helios-dark hover:bg-helios-dark/5"
-          >
-            Email us instead
-          </a>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {previewOnly && (
+              <a
+                href="https://heliosuk.netlify.app/"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-helios-dark px-4 text-xs font-medium text-helios-slate hover:bg-helios-dark/90"
+              >
+                Join on the live site
+              </a>
+            )}
+            <a
+              href={fallback}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-helios-dark/25 px-4 text-xs font-medium text-helios-dark hover:bg-helios-dark/5"
+            >
+              Email us instead
+            </a>
+          </div>
         </div>
       )}
     </form>

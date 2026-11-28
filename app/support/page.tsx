@@ -135,7 +135,7 @@ export default function SupportPage() {
             <h2 className="mt-3 font-serif text-2xl leading-snug">Join the Helios Intel</h2>
             <p className="mt-3 text-sm leading-relaxed text-helios-dark/70">
               Early access to technical reports, tariff alerts and UK energy policy notes. No spam,
-              just data. One message to leave.
+              just data, and you can unsubscribe with one email.
             </p>
             <div className="mt-5">
               <MailingForm source="support" />

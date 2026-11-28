@@ -29,9 +29,9 @@ export default function PrivacyPage() {
       <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12">
         <div className="space-y-5 text-base leading-relaxed text-helios-dark/80">
           <p>
-            We collect only the information you choose to provide, such as your email, name, postcode,
-            or phone number when joining the mailing list. This information is used solely to deliver
-            updates, insights, and platform announcements.
+            We collect only the information you choose to provide, such as your email, name and postcode
+            when joining the mailing list. This information is used solely to deliver updates, insights,
+            and platform announcements.
           </p>
           <p>
             We do not sell, trade, or share your data with third parties. Your information is stored
