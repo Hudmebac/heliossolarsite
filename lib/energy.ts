@@ -593,6 +593,13 @@ export type SystemCost = {
   total: number;
 };
 
+// The battery line on its own. A caller that only prices storage should not have
+// to build a whole system and throw the rest away.
+export function batteryCost(kwh: number, vatRate = 0): number {
+  const base = roundTo(Math.max(0, kwh) * ENERGY.batteryCostPerKwh, 50);
+  return roundTo(base * (1 + Math.max(0, vatRate)), 50);
+}
+
 export function systemCost(input: {
   kwp: number;
   batteryKwh?: number;
@@ -608,10 +615,15 @@ export function systemCost(input: {
   const withVat = (value: number) => roundTo(value * (1 + Math.max(0, input.vatRate ?? 0)), 50);
 
   const panelCost = withVat(Math.max(ENERGY.minimumCost, roundTo(kwp * ENERGY.costPerKwp, 50)));
-  const batteryCost = withVat(roundTo(batteryKwh * ENERGY.batteryCostPerKwh, 50));
+  const batteryLine = batteryCost(batteryKwh, input.vatRate ?? 0);
   const inverterExtra = withVat(roundTo((inverterKwp - kwp) * ENERGY.inverterSurchargePerKwp, 50));
 
-  return { panelCost, batteryCost, inverterExtra, total: panelCost + batteryCost + inverterExtra };
+  return {
+    panelCost,
+    batteryCost: batteryLine,
+    inverterExtra,
+    total: panelCost + batteryLine + inverterExtra,
+  };
 }
 
 export type SystemModel = {

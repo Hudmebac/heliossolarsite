@@ -16,6 +16,7 @@ import {
   MONTH_IDS,
   MONTH_LABELS,
   TARIFFS,
+  batteryCost as batteryCostFor,
   batterySweep,
   recommendedBattery,
   simulateAverageDay,
@@ -256,14 +257,10 @@ export default function EcosystemSimulator() {
       (a, b) => a.kwh - b.kwh,
     );
   }, [sweep, input, batteryKwh]);
-  const selected = sweepWithCurrent.find((option) => option.kwh === batteryKwh);
   const withoutBattery = sweepWithCurrent.find((option) => option.kwh === 0);
   const vatRate = postRelief ? ENERGY.vatAfterRelief : 0;
-  const batteryCapital = (kwh: number) =>
-    systemCost({ kwp: 0, batteryKwh: kwh, vatRate }).batteryCost;
+  const batteryCapital = (kwh: number) => batteryCostFor(kwh, vatRate);
   const batteryCost = batteryCapital(batteryKwh);
-  const batteryGain = selected && withoutBattery ? selected.savings - withoutBattery.savings : 0;
-  const batteryPayback = batteryGain > 0 ? batteryCost / batteryGain : 0;
 
   // The badge marks the cheapest annual bill, not a recommendation, so the same
   // payback calculation prices every row and the sentence above reports it.
@@ -271,19 +268,16 @@ export default function EcosystemSimulator() {
     const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
     return option.kwh > 0 && gain > 0 ? batteryCapital(option.kwh) / gain : 0;
   };
-  const recommendedPayback = paybackFor(recommended);
-  const batteryPaybacks = sweepWithCurrent
-    .filter((option) => option.kwh > 0)
-    .map(paybackFor)
-    .filter((years) => years > 0);
-  const cheapestPayback = batteryPaybacks.length > 0 ? Math.min(...batteryPaybacks) : 0;
-  // Whether any size pays for itself, by the same test the payback column uses:
-  // money back inside the life the model credits the system with.
-  const bestValue = sweepWithCurrent
+  // Every size that adds any saving, quickest payback first. One scan answers
+  // both questions the section asks: does any size pay for itself, and if not,
+  // which comes closest.
+  const repaying = sweepWithCurrent
     .filter((option) => option.kwh > 0)
     .map((option) => ({ kwh: option.kwh, years: paybackFor(option) }))
-    .filter((row) => row.years > 0 && row.years <= ENERGY.lifetimeYears)
-    .sort((a, b) => a.years - b.years)[0];
+    .filter((row) => row.years > 0)
+    .sort((a, b) => a.years - b.years);
+  const quickestAny = repaying[0];
+  const paysBack = repaying.find((row) => row.years <= ENERGY.lifetimeYears);
 
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
@@ -476,17 +470,17 @@ export default function EcosystemSimulator() {
           </h2>
           <p className="mt-3 border-l-2 border-helios-gold pl-3 text-sm leading-relaxed text-helios-dark">
             <span className="font-semibold">Verdict: </span>
-            {bestValue ? (
+            {paysBack ? (
               <>
-                storage pays for itself at this array and usage, at {bestValue.kwh} kWh. That size
-                returns its own cost in about {bestValue.years.toFixed(0)} years on the extra saving it
+                storage pays for itself at this array and usage, at {paysBack.kwh} kWh. That size
+                returns its own cost in about {paysBack.years.toFixed(0)} years on the extra saving it
                 adds, inside the {ENERGY.lifetimeYears} the model credits the system with.
               </>
-            ) : cheapestPayback > 0 ? (
+            ) : quickestAny ? (
               <>
                 storage does not pay for itself at this array and usage. The best of these sizes still
-                takes about {cheapestPayback.toFixed(0)} years to return its own cost on the extra saving
-                it adds, and the model credits the system with {ENERGY.lifetimeYears}.
+                takes about {quickestAny.years.toFixed(0)} years to return its own cost on the extra
+                saving it adds, and the model credits the system with {ENERGY.lifetimeYears}.
               </>
             ) : (
               <>
@@ -503,11 +497,7 @@ export default function EcosystemSimulator() {
                 {number.format(annualUsageKwh + (evOn ? evKwhPerDay * 365 : 0))} kWh a year, the annual
                 bill bottoms out at {recommended.kwh} kWh of storage, where the saving peaks at{" "}
                 {gbp.format(recommended.savings)} a year. That is the lowest bill, not a recommendation:
-                the cell costs {gbp.format(batteryCapital(recommended.kwh))} and takes{" "}
-                {recommendedPayback > 0
-                  ? `about ${recommendedPayback.toFixed(0)} years`
-                  : "longer than the model runs"}{" "}
-                to repay on savings alone.
+                the cell costs {gbp.format(batteryCapital(recommended.kwh))}.
               </>
             ) : (
               <>At this usage, storage does not change the annual figure enough to matter. The array alone does the work.</>
@@ -566,9 +556,6 @@ export default function EcosystemSimulator() {
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
             . A battery is bought for backup and independence as much as for payback.
-            {batteryKwh > 0 && batteryPayback > 0
-              ? ` Your ${batteryKwh} kWh selection repays in about ${batteryPayback.toFixed(0)} years on savings alone.`
-              : ""}
           </p>
 
           <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">
