@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import CompassDial from "./CompassDial";
+import PitchDiagram from "./PitchDiagram";
 import UsageEntry from "./UsageEntry";
+import { bearingLabel } from "@/lib/roof-design";
 import {
   BATTERY_SIZES,
   ENERGY,
@@ -26,16 +29,24 @@ const gbp = new Intl.NumberFormat("en-GB", {
 const number = new Intl.NumberFormat("en-GB");
 
 // Ofgem's Typical Domestic Consumption Values from 1 July 2026 are 1,600,
-// 2,500 and 3,800 kWh a year for single-rate electricity. They describe homes
-// without electric heating or an electric car, which is why the heat pump case
-// is a modelled figure on top rather than a published band: the high band plus
-// about 2,000 kWh for space heating and hot water at a seasonal COP near 3.
-const USAGE_OPTIONS = [
+// 2,500 and 3,800 kWh a year for single-rate electricity in gas-heated homes.
+// A home without gas carries its heating on the electricity bill, so it gets a
+// different list: the 5,800 kWh case the model already used, plus the table's
+// all-electric 4-5 bed heat pump range of 8,000 to 11,800 kWh.
+const GAS_USAGE_OPTIONS = [
   { kwh: 1600, label: "1,600 kWh - small home" },
   { kwh: 2500, label: "2,500 kWh - typical home" },
   { kwh: 3800, label: "3,800 kWh - larger home" },
-  { kwh: 5800, label: "5,800 kWh - heat pump" },
 ];
+const ELECTRIC_USAGE_OPTIONS = [
+  { kwh: 5800, label: "5,800 kWh - heat pump, smaller home" },
+  { kwh: 8000, label: "8,000 kWh - all-electric, large home" },
+  { kwh: 11800, label: "11,800 kWh - all-electric, high use" },
+];
+const GAS_USAGE_HINT =
+  "Ofgem's 2026 bands put a gas-heated home at 2,500 kWh of electricity a year: 1,600 low, 3,800 high. Gas is not part of this model, and an electric car is modelled separately.";
+const ELECTRIC_USAGE_HINT =
+  "No gas means heating and hot water sit on the electricity bill. The table's all-electric 4-5 bed heat pump case is 8,000 to 11,800 kWh a year; 5,800 kWh is the smaller-home case this model already used. Your meter reading beats any average.";
 
 function ProfileChart({ season, input }: { season: Season; input: Parameters<typeof simulateDay>[0] }) {
   const day = useMemo(() => simulateDay(input, season), [input, season]);
@@ -148,6 +159,7 @@ export default function EcosystemSimulator() {
   const [pitch, setPitch] = useState(35);
   const [batteryKwh, setBatteryKwh] = useState(9.5);
   const [annualUsageKwh, setAnnualUsageKwh] = useState(2500);
+  const [hasGas, setHasGas] = useState(true);
   const [evOn, setEvOn] = useState(true);
   const [evKwhPerDay, setEvKwhPerDay] = useState(7);
   // The standard tariff is the shared assumption the other two tools use.
@@ -158,28 +170,33 @@ export default function EcosystemSimulator() {
   // its pitch, so this page models the same system rather than a new one.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const incomingKwp = Number(params.get("kwp"));
-    if (Number.isFinite(incomingKwp) && incomingKwp > 0 && incomingKwp <= 30) setKwp(incomingKwp);
-    const incomingAzimuth = Number(params.get("azimuth"));
-    if (Number.isFinite(incomingAzimuth)) {
+    // A missing parameter must not read as zero: Number(null) is 0, which would
+    // turn a plain visit into a north-facing flat array with no battery.
+    const numberParam = (name: string) => {
+      const raw = params.get(name);
+      if (raw === null || raw.trim() === "") return null;
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : null;
+    };
+    const incomingKwp = numberParam("kwp");
+    if (incomingKwp !== null && incomingKwp > 0 && incomingKwp <= 30) setKwp(incomingKwp);
+    const incomingAzimuth = numberParam("azimuth");
+    if (incomingAzimuth !== null) {
       setAzimuth(Math.min(359, Math.max(0, Math.round(incomingAzimuth))));
     }
-    const incomingPitch = Number(params.get("pitch"));
-    if (Number.isFinite(incomingPitch)) {
+    const incomingPitch = numberParam("pitch");
+    if (incomingPitch !== null) {
       setPitch(Math.min(60, Math.max(0, Math.round(incomingPitch))));
     }
-    const incomingUsage = Number(params.get("usage"));
-    if (Number.isFinite(incomingUsage) && incomingUsage > 0) {
+    const incomingUsage = numberParam("usage");
+    if (incomingUsage !== null && incomingUsage > 0) {
       setAnnualUsageKwh(Math.min(30000, Math.max(100, Math.round(incomingUsage))));
     }
-    // The calculator hands over a battery in any whole kWh; the simulator
-    // offers fixed sizes, so use the closest one rather than dropping it.
-    const incomingBattery = Number(params.get("battery"));
-    if (Number.isFinite(incomingBattery) && incomingBattery >= 0) {
-      const nearest = BATTERY_SIZES.reduce((winner, size) =>
-        Math.abs(size - incomingBattery) < Math.abs(winner - incomingBattery) ? size : winner,
-      );
-      setBatteryKwh(nearest);
+    // The calculator hands over any battery size, and this page now accepts a
+    // custom one, so keep it in half-kWh steps rather than rounding to a preset.
+    const incomingBattery = numberParam("battery");
+    if (incomingBattery !== null && incomingBattery >= 0) {
+      setBatteryKwh(Math.min(30, Math.round(incomingBattery * 2) / 2));
     }
     // A hand-off from the calculator describes a household with no EV, so the
     // simulator starts from the same load rather than adding one silently.
@@ -187,6 +204,17 @@ export default function EcosystemSimulator() {
     if (incomingEv === "0" || incomingEv === "false") setEvOn(false);
     if (incomingEv === "1" || incomingEv === "true") setEvOn(true);
   }, []);
+
+  // Moving to a home without gas switches the usage presets with it, unless the
+  // household has already typed a figure of its own.
+  function chooseGas(next: boolean) {
+    if (next === hasGas) return;
+    setHasGas(next);
+    const gasPresets = GAS_USAGE_OPTIONS.map((option) => option.kwh);
+    const electricPresets = ELECTRIC_USAGE_OPTIONS.map((option) => option.kwh);
+    if (next && electricPresets.includes(annualUsageKwh)) setAnnualUsageKwh(2500);
+    if (!next && gasPresets.includes(annualUsageKwh)) setAnnualUsageKwh(8000);
+  }
 
   const input = useMemo(
     () => ({
@@ -204,8 +232,17 @@ export default function EcosystemSimulator() {
   const year = useMemo(() => simulateYear(input), [input]);
   const sweep = useMemo(() => batterySweep({ ...input, batteryKwh: 0 }), [input]);
   const recommended = useMemo(() => recommendedBattery(sweep), [sweep]);
-  const selected = sweep.find((option) => option.kwh === batteryKwh);
-  const withoutBattery = sweep.find((option) => option.kwh === 0);
+  // A custom size is not in the preset sweep. Add it to the comparison so the
+  // selected row and its payback are still on screen.
+  const sweepWithCurrent = useMemo(() => {
+    if (sweep.some((option) => option.kwh === batteryKwh)) return sweep;
+    const custom = simulateYear({ ...input, batteryKwh });
+    return [...sweep, { kwh: batteryKwh, savings: custom.savings, bill: custom.bill }].sort(
+      (a, b) => a.kwh - b.kwh,
+    );
+  }, [sweep, input, batteryKwh]);
+  const selected = sweepWithCurrent.find((option) => option.kwh === batteryKwh);
+  const withoutBattery = sweepWithCurrent.find((option) => option.kwh === 0);
   const batteryCost = batteryKwh * ENERGY.batteryCostPerKwh;
   const batteryGain = selected && withoutBattery ? selected.savings - withoutBattery.savings : 0;
   const batteryPayback = batteryGain > 0 ? batteryCost / batteryGain : 0;
@@ -341,9 +378,9 @@ export default function EcosystemSimulator() {
             </p>
           )}
           <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-slate/60">
-            Modelled from your inputs, not a quote. The array is modelled at {azimuth}° facing and{" "}
-            {pitch}° pitch, with standing charges included and no shading, roof constraints or price
-            changes.
+            Modelled from your inputs, not a quote. The array is modelled at {azimuth}°{" "}
+            {bearingLabel(azimuth)} facing and {pitch}° pitch, with standing charges included and no
+            shading, roof constraints or price changes.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
@@ -389,7 +426,7 @@ export default function EcosystemSimulator() {
               </tr>
             </thead>
             <tbody>
-              {sweep.map((option) => {
+              {sweepWithCurrent.map((option) => {
                 const cost = option.kwh * ENERGY.batteryCostPerKwh;
                 const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
                 const payback = option.kwh > 0 && gain > 0 ? cost / gain : 0;
@@ -499,7 +536,7 @@ export default function EcosystemSimulator() {
             </div>
 
             <div>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <label
                   htmlFor="eco-azimuth"
                   className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
@@ -507,9 +544,10 @@ export default function EcosystemSimulator() {
                   Direction the array faces
                 </label>
                 <output htmlFor="eco-azimuth" className="font-serif text-base">
-                  {azimuth}°
+                  {azimuth}° {bearingLabel(azimuth)}
                 </output>
               </div>
+              <CompassDial azimuth={azimuth} onChange={setAzimuth} />
               <input
                 id="eco-azimuth"
                 type="range"
@@ -543,8 +581,11 @@ export default function EcosystemSimulator() {
                 className="mt-2 h-6 w-full cursor-pointer accent-helios-dark"
                 aria-describedby="orientation-hint"
               />
+              <PitchDiagram pitch={pitch} />
               <p id="orientation-hint" className="mt-1 text-xs text-helios-dark/60">
-                180° is due south. These are the same inputs the roof designer and the calculator use.
+                Tap a compass point, then fine-tune with the slider. 180° is due south; pitch is
+                measured from horizontal. These are the same inputs the roof designer and the
+                calculator use.
               </p>
             </div>
 
@@ -568,6 +609,31 @@ export default function EcosystemSimulator() {
                     {size === 0 ? "None" : `${size} kWh`}
                   </button>
                 ))}
+              </div>
+              <div className="mt-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label htmlFor="eco-battery-kwh" className="text-[11px] text-helios-dark/70">
+                    Or set any size
+                  </label>
+                  <output htmlFor="eco-battery-kwh" className="font-serif text-base">
+                    {batteryKwh} kWh
+                  </output>
+                </div>
+                <input
+                  id="eco-battery-kwh"
+                  type="range"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={batteryKwh}
+                  onChange={(event) => setBatteryKwh(Number(event.target.value))}
+                  className="mt-2 h-6 w-full cursor-pointer accent-helios-dark"
+                  aria-describedby="battery-hint"
+                />
+                <p id="battery-hint" className="mt-1 text-xs leading-relaxed text-helios-dark/60">
+                  Any size in half-kWh steps, priced at {gbp.format(ENERGY.batteryCostPerKwh)} per kWh.
+                  The buttons above are common installed sizes.
+                </p>
               </div>
             </div>
 
@@ -620,14 +686,56 @@ export default function EcosystemSimulator() {
             </div>
 
             <div>
+              <p
+                id="gas-label"
+                className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+              >
+                Mains gas at this home
+              </p>
+              <div
+                role="group"
+                aria-labelledby="gas-label"
+                className="mt-2 grid grid-cols-2 border border-helios-dark/15"
+              >
+                <button
+                  type="button"
+                  aria-pressed={hasGas}
+                  onClick={() => chooseGas(true)}
+                  className={`h-11 text-xs transition ${
+                    hasGas
+                      ? "bg-helios-dark text-helios-slate"
+                      : "text-helios-dark/70 hover:bg-helios-dark/5"
+                  }`}
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!hasGas}
+                  onClick={() => chooseGas(false)}
+                  className={`h-11 border-l border-helios-dark/15 text-xs transition ${
+                    !hasGas
+                      ? "bg-helios-dark text-helios-slate"
+                      : "text-helios-dark/70 hover:bg-helios-dark/5"
+                  }`}
+                >
+                  No, all-electric
+                </button>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-helios-dark/60">
+                {hasGas
+                  ? "Heating and hot water are on gas, so only electricity is modelled here."
+                  : "Heating and hot water are on electricity, so the usage presets change."}
+              </p>
+
               <UsageEntry
                 id="usage"
                 label="Household usage"
                 annualKwh={annualUsageKwh}
                 onChange={setAnnualUsageKwh}
-                presets={USAGE_OPTIONS}
-                className="mt-2"
-                hint="Ofgem's 2026 bands put a typical home at 2,500 kWh a year: 1,600 low, 3,800 high, before electric heating or a car. The heat pump option adds about 2,000 kWh, modelled rather than published. An electric car is modelled separately."
+                presets={hasGas ? GAS_USAGE_OPTIONS : ELECTRIC_USAGE_OPTIONS}
+                className="mt-4"
+                hint={hasGas ? GAS_USAGE_HINT : ELECTRIC_USAGE_HINT}
               />
             </div>
           </div>
