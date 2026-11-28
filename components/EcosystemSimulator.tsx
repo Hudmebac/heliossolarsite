@@ -277,7 +277,9 @@ export default function EcosystemSimulator() {
     .filter((row) => row.years > 0)
     .sort((a, b) => a.years - b.years);
   const quickestAny = repaying[0];
-  const paysBack = repaying.find((row) => row.years <= ENERGY.lifetimeYears);
+  // A battery is judged over its own life, not the array's: the shorter of the two.
+  const batteryLifeYears = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
+  const paysBack = repaying.find((row) => row.years <= batteryLifeYears);
 
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
@@ -474,13 +476,13 @@ export default function EcosystemSimulator() {
               <>
                 storage pays for itself at this array and usage, at {paysBack.kwh} kWh. That size
                 returns its own cost in about {paysBack.years.toFixed(0)} years on the extra saving it
-                adds, inside the {ENERGY.lifetimeYears} the model credits the system with.
+                adds, inside the {batteryLifeYears} years the model credits a battery with.
               </>
             ) : quickestAny ? (
               <>
                 storage does not pay for itself at this array and usage. The best of these sizes still
                 takes about {quickestAny.years.toFixed(0)} years to return its own cost on the extra
-                saving it adds, and the model credits the system with {ENERGY.lifetimeYears}.
+                saving it adds, and the model credits a battery with {batteryLifeYears} years.
               </>
             ) : (
               <>
@@ -604,7 +606,9 @@ export default function EcosystemSimulator() {
             <li>
               Battery: {Math.round(ENERGY.batteryUsableShare * 100)}% of nameplate is usable,
               round-trip efficiency {Math.round(ENERGY.batteryRoundTrip * 100)}%,
-              charged from solar surplus first and then from cheap tariff windows.
+              charged from solar surplus first and then from cheap tariff windows. It is credited
+              with {ENERGY.batteryLifetimeYears} years, and the verdict above judges payback over the
+              shorter of that and the array's {ENERGY.lifetimeYears}.
             </li>
             <li>
               EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the

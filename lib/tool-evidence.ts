@@ -253,7 +253,9 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.batteryUsableShare * 100,
     )}% of nameplate capacity usable, ${gbp.format(
       ENERGY.batteryCostPerKwh,
-    )} per kWh installed. Model assumptions.`,
+    )} per kWh installed, and ${ENERGY.batteryLifetimeYears} years of life before replacement. That
+      life is the shorter of the battery and the array, so the verdict on paying back uses it, and
+      replacing the battery later is not modelled. Model assumptions.`,
   },
   {
     label: "Electric car",

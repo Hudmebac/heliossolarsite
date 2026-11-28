@@ -36,6 +36,10 @@ export const ENERGY = {
   // calculator's opening figure.
   defaultAnnualUsage: 3500,
   lifetimeYears: 25,
+  // A home battery is usually warranted for 10 to 15 years, so the model credits
+  // it with 12. Whether storage pays for itself is judged over the shorter of
+  // this and the array's life, and replacement is not modelled.
+  batteryLifetimeYears: 12,
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
   carbonFactor: 0.13096,
   vatAfterRelief: 0.05,
