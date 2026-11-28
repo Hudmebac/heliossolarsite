@@ -465,7 +465,7 @@ export default function EcosystemSimulator() {
 
         <section aria-labelledby="battery-heading" className="border border-helios-dark/10 bg-helios-surface p-4 sm:p-5">
           <h2 id="battery-heading" className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60">
-            Optimal balance
+            What storage does to the bill
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
             {recommended.kwh > 0 ? (
