@@ -509,6 +509,14 @@ export default function EcosystemSimulator() {
             )}
           </p>
 
+          {paysBack && paysBack.kwh !== recommended.kwh ? (
+            <p className="mt-2 text-sm leading-relaxed text-helios-dark/70">
+              The two sizes lead for different reasons: {recommended.kwh} kWh has the lowest bill, and{" "}
+              {paysBack.kwh} kWh pays back soonest because it costs least to buy. The badge marks the
+              first, the verdict the second.
+            </p>
+          ) : null}
+
           <div className="mt-4 border-t border-helios-dark/10 pt-3">
             <InstallDateBasis checked={postRelief} onChange={setPostRelief} />
           </div>
@@ -565,13 +573,13 @@ export default function EcosystemSimulator() {
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
             . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age,
-            so a payback figure is the year the faded savings have covered the cost. A battery is bought
-            for backup and independence as much as for payback.
+            so a payback figure is the year the faded savings have covered the cost. Backup power and
+            independence are the usual reasons to buy one, and neither is priced here.
           </p>
 
           <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">
             <summary className="cursor-pointer font-medium text-helios-dark">
-              What can pay towards it
+              Grants, tax and loans for a battery
             </summary>
             <p className="mt-2 leading-relaxed text-helios-dark/60">
               No grant currently pays for a battery, so the payback above is the full-price position.
