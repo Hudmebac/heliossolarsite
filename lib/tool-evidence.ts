@@ -11,6 +11,11 @@
 
 import { CAP_REFERENCE, ENERGY, TARIFFS, type Tariff } from "./energy";
 import { EDGE_MARGIN, PANEL_GAP } from "./roof-design";
+import { GRANTS } from "./solar-calculator";
+
+// The loan cap is read from the scheme list, so the panel and the simulator's
+// battery table cannot quote different amounts.
+const LOAN_CAP = GRANTS.find((grant) => grant.kind === "loan")?.capGbp ?? 0;
 
 export type EvidenceItem = { label: string; text: string };
 export type EvidenceSource = {
@@ -83,6 +88,21 @@ const OFGEM_SEG: EvidenceSource = {
   label: "Ofgem, Smart Export Guarantee",
   url: "https://www.ofgem.gov.uk/environmental-and-social-schemes/smart-export-guarantee-seg",
   read: "read 28 November 2026",
+};
+
+const VAT_NOTICE: EvidenceSource = {
+  label: "HMRC, Energy-saving materials and heating equipment (VAT Notice 708/6)",
+  detail: "0% to 31 March 2027, then 5%. Section 2.19 covers installed batteries.",
+  url: "https://www.gov.uk/guidance/vat-on-energy-saving-materials-and-heating-equipment-notice-7086",
+  read: "read 28 November 2026",
+};
+
+const LOAN_FACTSHEET: EvidenceSource = {
+  label: "GOV.UK, Warm Homes Loan Scheme factsheet",
+  detail: "Loans up to £15,000 for solar and £15,000 for a battery, open since 26 October 2026.",
+  url: "https://www.gov.uk/government/news/warm-homes-loan-scheme-factsheet",
+  published: "published 27 October 2026",
+  read: "read 24 November 2026",
 };
 
 const DESNZ_FACTORS: EvidenceSource = {
@@ -172,19 +192,8 @@ export const CALCULATOR_SOURCES: EvidenceSource[] = [
     url: "https://www.gov.uk/apply-warm-homes-local-grant",
     read: "read 24 November 2026",
   },
-  {
-    label: "GOV.UK, Warm Homes Loan Scheme factsheet",
-    detail: "Loans up to £15,000 for solar and £15,000 for a battery, open since 26 October 2026.",
-    url: "https://www.gov.uk/government/news/warm-homes-loan-scheme-factsheet",
-    published: "published 27 October 2026",
-    read: "read 24 November 2026",
-  },
-  {
-    label: "HMRC, Energy-saving materials and heating equipment (VAT Notice 708/6)",
-    detail: "0% to 31 March 2027, then 5% from 1 April 2027.",
-    url: "https://www.gov.uk/guidance/vat-on-energy-saving-materials-and-heating-equipment-notice-7086",
-    read: "read 24 November 2026",
-  },
+  LOAN_FACTSHEET,
+  VAT_NOTICE,
   {
     label: "DESNZ, Greenhouse gas reporting: conversion factors 2026",
     detail: `UK grid electricity, generated: ${ENERGY.carbonFactor} kg CO2e per kWh.`,
@@ -249,9 +258,23 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
     text: "A standard half-hourly shape scaled to your annual use, with the evening peak carrying most of the import. Heating is not modelled beyond the electricity you enter. Model assumption.",
   },
   {
+    label: "Grants and VAT",
+    text: `No grant pays for storage, and none pays for solar PV on its own: the schemes cover heat pumps, insulation and, for some low-income homes, panels. The Warm Homes Loan Scheme lends up to ${gbp.format(
+      LOAN_CAP,
+    )} for a battery, which spreads the cost without changing payback. The one real adjustment is VAT: an installed battery or array is 0% to ${ENERGY.vatReliefEnds}, then ${Math.round(
+      ENERGY.vatAfterRelief * 100,
+    )}%, and only the second is opt-in here.`,
+  },
+  {
     label: "Carbon",
     text: `${ENERGY.carbonFactor} kg CO2e per kWh for UK grid electricity generated, the DESNZ 2026 factor, held flat for ${ENERGY.lifetimeYears} years.`,
   },
 ];
 
-export const SIMULATOR_SOURCES: EvidenceSource[] = [OFGEM_CAP, OFGEM_SEG, DESNZ_FACTORS];
+export const SIMULATOR_SOURCES: EvidenceSource[] = [
+  OFGEM_CAP,
+  OFGEM_SEG,
+  VAT_NOTICE,
+  LOAN_FACTSHEET,
+  DESNZ_FACTORS,
+];

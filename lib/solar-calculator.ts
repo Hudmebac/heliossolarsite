@@ -18,7 +18,7 @@ export const RATES = {
   lifetimeYears: ENERGY.lifetimeYears,
   // 0% VAT on energy-saving materials runs to 31 March 2027, then 5%.
   vatAfterRelief: ENERGY.vatAfterRelief,
-  vatReliefEnds: "31 March 2027",
+  vatReliefEnds: ENERGY.vatReliefEnds,
 };
 
 export type CalculatorInput = {
@@ -118,6 +118,13 @@ export type Grant = {
   name: string;
   scope: string;
   pays: string;
+  // Whether the scheme pays out, lends, or changes the tax rate. A loan spreads
+  // a cost without reducing it, and the simulator's battery table says so.
+  kind: "grant" | "loan" | "tax";
+  // What the scheme does for a battery, in the same words on every surface.
+  battery: string;
+  // The most the scheme will put towards one item, in pounds.
+  capGbp?: number;
   amount: string;
   deadline: string;
   url: string;
@@ -129,6 +136,8 @@ export const GRANTS: Grant[] = [
     name: "Boiler Upgrade Scheme",
     scope: "England and Wales",
     pays: "Heat pumps, and biomass boilers in limited cases. Not solar panels.",
+    kind: "grant",
+    battery: "No. It pays for heat pumps and biomass boilers, not storage.",
     amount: "£7,500 for an air or ground source heat pump, £2,500 air-to-air, £5,000 biomass, £9,000 off-gas oil or LPG homes until 31 March 2027",
     deadline: "Open, funded to 31 March 2030",
     url: "https://www.ofgem.gov.uk/environmental-and-social-schemes/boiler-upgrade-scheme-bus/property-owners",
@@ -138,6 +147,8 @@ export const GRANTS: Grant[] = [
     name: "Home Energy Scotland Grant and Loan",
     scope: "Scotland",
     pays: "Heat pumps, insulation and some solar water heating. No grant for solar PV on its own.",
+    kind: "grant",
+    battery: "No. The loan covers solar thermal or hybrid PV, not a battery.",
     amount: "£7,500 grant plus £7,500 loan for a heat pump, £5,000 loan for solar thermal or hybrid PV",
     deadline: "Open",
     url: "https://www.homeenergyscotland.org/home-energy-scotland-grant-loan",
@@ -147,6 +158,8 @@ export const GRANTS: Grant[] = [
     name: "ECO4",
     scope: "Great Britain",
     pays: "Insulation, heating and sometimes solar, delivered by your energy supplier for low-income homes.",
+    kind: "grant",
+    battery: "No storage. Some low-income homes get solar panels through their supplier; a battery would be an extra you pay for.",
     amount: "No fixed sum. The supplier decides what it funds and you may pay part.",
     deadline: "Ends 31 December 2026, with no successor obligation",
     url: "https://www.ofgem.gov.uk/environmental-and-social-schemes/energy-company-obligation-eco",
@@ -156,6 +169,8 @@ export const GRANTS: Grant[] = [
     name: "Warm Homes: Local Grant",
     scope: "England",
     pays: "Insulation, heating and low-carbon heat for privately owned homes rated D to G.",
+    kind: "grant",
+    battery: "No. Insulation, heating and low-carbon heat, not storage.",
     amount: "Up to £16,600 for energy performance and £16,600 for low-carbon heat per home",
     deadline: "Delivery to 31 March 2028, while council funding lasts",
     url: "https://www.gov.uk/apply-warm-homes-local-grant",
@@ -165,6 +180,10 @@ export const GRANTS: Grant[] = [
     name: "Warm Homes Loan Scheme",
     scope: "Great Britain",
     pays: "A loan, not a grant. Solar panels and batteries are eligible.",
+    kind: "loan",
+    battery:
+      "As a loan, not a grant: up to £15,000 for a battery, and some lenders are interest free. It spreads the cost without reducing it.",
+    capGbp: 15000,
     amount: "Up to £15,000 for solar and up to £15,000 for a battery, some lenders interest free",
     deadline: "Open since 26 October 2026",
     url: "https://www.gov.uk/government/news/warm-homes-loan-scheme-factsheet",
@@ -174,6 +193,9 @@ export const GRANTS: Grant[] = [
     name: "0% VAT on energy-saving materials",
     scope: "Great Britain",
     pays: "Installed solar panels, batteries, heat pumps and insulation in homes.",
+    kind: "tax",
+    battery:
+      "Yes, indirectly. A battery installed in a home is 0% VAT to 31 March 2027, then 5%. Buying the box without installation stays at 20%.",
     amount: "0% now, 5% from 1 April 2027",
     deadline: "Relief ends 31 March 2027",
     url: "https://www.gov.uk/guidance/vat-on-energy-saving-materials-and-heating-equipment-notice-7086",

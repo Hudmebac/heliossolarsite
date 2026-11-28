@@ -39,6 +39,9 @@ export const ENERGY = {
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
   carbonFactor: 0.13096,
   vatAfterRelief: 0.05,
+  // HMRC VAT Notice 708/6 section 2.19: an installed battery is zero-rated to
+  // this date, then reverts to the 5% reduced rate.
+  vatReliefEnds: "31 March 2027",
 } as const;
 
 // The public reference points the model's own rates are set against. Held here,
@@ -593,14 +596,19 @@ export function systemCost(input: {
   kwp: number;
   batteryKwh?: number;
   inverterKwp?: number;
+  // VAT on the installation. Zero is the relief that runs to 31 March 2027;
+  // pass ENERGY.vatAfterRelief for work installed from 1 April 2027.
+  vatRate?: number;
 }): SystemCost {
   const kwp = Math.max(0, input.kwp);
   const batteryKwh = Math.max(0, input.batteryKwh ?? 0);
   const inverterKwp = Math.max(kwp, input.inverterKwp ?? kwp);
+  // The floor is the installed price before tax, so VAT is added on top of it.
+  const withVat = (value: number) => roundTo(value * (1 + Math.max(0, input.vatRate ?? 0)), 50);
 
-  const panelCost = Math.max(ENERGY.minimumCost, roundTo(kwp * ENERGY.costPerKwp, 50));
-  const batteryCost = roundTo(batteryKwh * ENERGY.batteryCostPerKwh, 50);
-  const inverterExtra = roundTo((inverterKwp - kwp) * ENERGY.inverterSurchargePerKwp, 50);
+  const panelCost = withVat(Math.max(ENERGY.minimumCost, roundTo(kwp * ENERGY.costPerKwp, 50)));
+  const batteryCost = withVat(roundTo(batteryKwh * ENERGY.batteryCostPerKwh, 50));
+  const inverterExtra = withVat(roundTo((inverterKwp - kwp) * ENERGY.inverterSurchargePerKwp, 50));
 
   return { panelCost, batteryCost, inverterExtra, total: panelCost + batteryCost + inverterExtra };
 }

@@ -25,6 +25,7 @@ import {
   type MonthId,
   type TariffId,
 } from "@/lib/energy";
+import { GRANTS } from "@/lib/solar-calculator";
 
 const gbp = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -176,6 +177,10 @@ export default function EcosystemSimulator() {
   // The standard tariff is the shared assumption the other two tools use.
   const [tariffId, setTariffId] = useState<TariffId>("standard");
   const [profile, setProfile] = useState<ProfileId>("jan");
+  // The relief zero-rates an installed battery and array to 31 March 2027, so the
+  // default basis is today's 0% and the 5% that follows is opt-in rather than an
+  // assumption about when someone buys.
+  const [postRelief, setPostRelief] = useState(false);
 
   // The roof designer and the calculator hand over the array, its direction and
   // its pitch, so this page models the same system rather than a new one.
@@ -252,13 +257,31 @@ export default function EcosystemSimulator() {
   }, [sweep, input, batteryKwh]);
   const selected = sweepWithCurrent.find((option) => option.kwh === batteryKwh);
   const withoutBattery = sweepWithCurrent.find((option) => option.kwh === 0);
-  const batteryCost = batteryKwh * ENERGY.batteryCostPerKwh;
+  const vatRate = postRelief ? ENERGY.vatAfterRelief : 0;
+  const batteryCapital = (kwh: number) =>
+    systemCost({ kwp: 0, batteryKwh: kwh, vatRate }).batteryCost;
+  const batteryCost = batteryCapital(batteryKwh);
   const batteryGain = selected && withoutBattery ? selected.savings - withoutBattery.savings : 0;
   const batteryPayback = batteryGain > 0 ? batteryCost / batteryGain : 0;
 
+  // The one scheme that can pay towards storage lends rather than grants, so it
+  // spreads the capital without moving the payback. Modelled over five years at
+  // 0%, which is the best case the scheme page allows.
+  const loanScheme = GRANTS.find((grant) => grant.kind === "loan");
+  const loanAmount = loanScheme ? Math.min(batteryCost, loanScheme.capGbp ?? 0) : 0;
+  const loanMonths = 60;
+  const loanSentence =
+    batteryKwh > 0 && loanAmount > 0 && loanScheme
+      ? `On this ${batteryKwh} kWh battery, the ${loanScheme.name} would cover ${gbp.format(
+          loanAmount,
+        )} of the ${gbp.format(batteryCost)}: modelled over ${loanMonths / 12} years at 0%, about ${gbp.format(
+          Math.round(loanAmount / loanMonths),
+        )} a month, which spreads the cost without changing the payback.`
+      : "";
+
   const tariff = TARIFFS.find((candidate) => candidate.id === tariffId) ?? TARIFFS[0];
   const dropPct = Math.min(100, Math.round(year.dropPct));
-  const hardware = systemCost({ kwp, batteryKwh });
+  const hardware = systemCost({ kwp, batteryKwh, vatRate });
   // Divide by the rounded saving, which is the figure printed, so this payback
   // reads the same as the one on the calculator and the roof designer.
   const roundedSaving = Math.round(year.savings);
@@ -386,8 +409,9 @@ export default function EcosystemSimulator() {
           </p>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-helios-slate/85">
             The array and battery cost about{" "}
-            <strong className="text-helios-slate">{gbp.format(hardware.total)}</strong> at the shared
-            assumptions, so that saving repays them in about{" "}
+            <strong className="text-helios-slate">{gbp.format(hardware.total)}</strong>
+            {postRelief ? " including 5% VAT" : ""} at the shared assumptions, so that saving repays them
+            in about{" "}
             <strong className="text-helios-slate">
               {systemPayback > 0 ? `${systemPayback.toFixed(1)} years` : "never, at this saving"}
             </strong>
@@ -442,11 +466,25 @@ export default function EcosystemSimulator() {
             )}
           </p>
 
+          <label className="mt-4 flex items-start gap-2 border-t border-helios-dark/10 pt-3 text-xs leading-relaxed text-helios-dark/70">
+            <input
+              type="checkbox"
+              checked={postRelief}
+              onChange={(event) => setPostRelief(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-helios-dark"
+            />
+            <span>
+              Installing from 1 April 2027, when the 0% VAT relief ends. Adds{" "}
+              {Math.round(ENERGY.vatAfterRelief * 100)}% to every capital figure here.
+            </span>
+          </label>
+
           <table className="mt-4 w-full border-collapse text-xs">
             <caption className="sr-only">Annual saving by battery size</caption>
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wider text-helios-dark/60">
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Battery</th>
+                <th scope="col" className="border-b border-helios-dark/10 py-2">Capital</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Annual bill</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Saving</th>
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Payback</th>
@@ -454,7 +492,7 @@ export default function EcosystemSimulator() {
             </thead>
             <tbody>
               {sweepWithCurrent.map((option) => {
-                const cost = option.kwh * ENERGY.batteryCostPerKwh;
+                const cost = batteryCapital(option.kwh);
                 const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
                 const payback = option.kwh > 0 && gain > 0 ? cost / gain : 0;
                 return (
@@ -467,6 +505,9 @@ export default function EcosystemSimulator() {
                         </span>
                       ) : null}
                     </th>
+                    <td className="border-b border-helios-dark/5 py-2">
+                      {option.kwh === 0 ? "-" : gbp.format(cost)}
+                    </td>
                     <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.bill)}</td>
                     <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.savings)}</td>
                     <td className="border-b border-helios-dark/5 py-2">
@@ -480,12 +521,43 @@ export default function EcosystemSimulator() {
 
           <p className="mt-3 text-xs leading-relaxed text-helios-dark/60">
             Battery payback is the extra annual saving over having no battery, against{" "}
-            {gbp.format(ENERGY.batteryCostPerKwh)} per kWh installed. A battery is bought
-            for backup and independence as much as for payback.
+            {gbp.format(ENERGY.batteryCostPerKwh)} per kWh installed
+            {postRelief
+              ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
+              : ", which is VAT-free while the 0% relief runs"}
+            . A battery is bought for backup and independence as much as for payback.
             {batteryKwh > 0 && batteryPayback > 0
               ? ` Your ${batteryKwh} kWh selection repays in about ${batteryPayback.toFixed(0)} years on savings alone.`
               : ""}
           </p>
+
+          <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">
+            <summary className="cursor-pointer font-medium text-helios-dark">
+              What can pay towards it
+            </summary>
+            <p className="mt-2 leading-relaxed text-helios-dark/60">
+              No grant currently pays for a battery, so the payback above is the full-price position.
+              Every scheme is listed with what it does for storage, and each link is the scheme's own
+              page, read 24 November 2026.
+            </p>
+            <ul className="mt-2 space-y-2">
+              {GRANTS.map((grant) => (
+                <li key={grant.id}>
+                  <a
+                    href={grant.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link-underline font-medium text-helios-dark"
+                  >
+                    {grant.name}
+                  </a>{" "}
+                  <span className="text-helios-dark/50">({grant.scope})</span>
+                  <p className="mt-0.5 leading-relaxed">{grant.battery}</p>
+                </li>
+              ))}
+            </ul>
+            {loanSentence ? <p className="mt-2 leading-relaxed text-helios-dark/60">{loanSentence}</p> : null}
+          </details>
         </section>
 
         <details className="border border-helios-dark/10 bg-helios-surface p-4 text-xs text-helios-dark/70 sm:p-5">
@@ -517,7 +589,9 @@ export default function EcosystemSimulator() {
             </li>
             <li>
               Standing charge of {gbp.format(ENERGY.standingChargePerYear)} a year is included on both
-              sides. VAT and any subsidy are excluded.
+              sides. No grant is included. VAT is 0% while the relief runs to {ENERGY.vatReliefEnds}, and
+              the {Math.round(ENERGY.vatAfterRelief * 100)}% that follows is applied only when you set
+              the install date after it.
             </li>
           </ul>
         </details>
