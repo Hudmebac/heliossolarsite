@@ -493,7 +493,9 @@ export default function EcosystemSimulator() {
           </div>
 
           <table className="mt-4 w-full border-collapse text-xs">
-            <caption className="sr-only">Annual saving by battery size</caption>
+            <caption className="sr-only">
+              Battery size, capital cost, annual bill, saving and payback
+            </caption>
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wider text-helios-dark/60">
                 <th scope="col" className="border-b border-helios-dark/10 py-2">Battery</th>
