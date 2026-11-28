@@ -72,7 +72,11 @@ const SOURCES = [
 
 export default function SolarCalculatorPage() {
   return (
-    <main id="main" tabIndex={-1} className="min-h-screen bg-helios-slate text-helios-dark">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="min-h-screen bg-helios-slate pb-16 text-helios-dark lg:pb-0"
+    >
       <Nav />
 
       <section className="border-b border-helios-dark/10">

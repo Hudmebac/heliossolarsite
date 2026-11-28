@@ -42,7 +42,7 @@ Outputs: module count, kWp, annual generation, return per year and payback, plus
 
 ### Solar and grant calculator (`/solar-calculator/`)
 
-Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs. Roof type is picked from a grid of line drawings, one per profile, rather than a text-only list, so the shape and where its planes fall are visible before the figures change. Electricity use can be entered per year, month or day, converting to the annual figure the model runs on, with Ofgem's 2026 typical values (1,600, 2,500 and 3,800 kWh) cited beside the field.
+Cost, savings, payback and grant position for a chosen array, tariff and usage profile. Includes a half-hourly year rather than an annual average, a battery model, and a comparison table across the named tariffs. Roof type is picked from a grid of line drawings, one per profile, rather than a text-only list, so the shape and where its planes fall are visible before the figures change. Electricity use can be entered per year, month or day, converting to the annual figure the model runs on, with Ofgem's 2026 typical values (1,600, 2,500 and 3,800 kWh) cited beside the field. The inverter follows the array size unless raised, and the hand-off to the simulator carries kWp, direction, pitch, usage, battery and an EV-off flag so the two pages start from the same system.
 
 ### Ecosystem simulator (`/ecosystem/`)
 
@@ -183,6 +183,7 @@ Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Op
 │   └── pdf.worker.min.mjs    # pdf.js worker, loaded on demand
 ├── scripts/
 │   ├── check-contrast.mjs    # measured WCAG ratios for the theme tokens
+│   ├── check-model.ts        # calculator and simulator arithmetic checks
 │   ├── make-favicon.mjs      # generates the ico, SVG and touch icon
 │   └── make-og.mjs           # regenerates the social card
 ├── worker.js                 # Cloudflare Worker that serves out/
@@ -305,11 +306,23 @@ Default theme values: paper `231 231 231`, surface `247 247 247`, ink `10 10 10`
 
 ```bash
 ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+bun scripts/check-model.ts
 bun run build
 node scripts/check-contrast.mjs
 ```
 
-There is no automated test suite yet. The shared-model invariant, the rectangle layout and the contrast tokens are the first things worth covering when one is added. Until then, a change to `lib/energy.ts` should be checked in all three tools with the same inputs.
+`scripts/check-model.ts` is the arithmetic check for the two tools users lean on most. It rebuilds the reference case from first principles and fails if any of these stop holding:
+
+- annual generation equals the stated 950 kWh per kWp, and direction, pitch and irradiance scale it by the published factors;
+- installed cost equals the unit rates with the £50 rounding and the minimum job price;
+- the annual saving equals avoided import at the tariff plus export income, with standing charges cancelling;
+- load equals the annual usage entered, and an EV adds its daily kWh times 365;
+- payback is cost divided by saving, and carbon is generation times the stated factor;
+- a battery or a bigger array never makes the standard-rate bill worse;
+- the calculator and the simulator return the same generation and saving for the same inputs;
+- an evening peak rate costs more than the flat rate when there is no storage.
+
+There is no browser test suite. The map geometry, the rectangle layout and the contrast tokens are the next things worth covering. Until then, any change to `lib/energy.ts` should be run through this script and checked in all three tools with the same inputs.
 
 ---
 

@@ -273,9 +273,11 @@ export function simulateDay(input: SimulationInput, season: Season): DayResult {
   let soc = usableKwh * 0.2;
   let result: DayResult | null = null;
 
-  // Two passes so the battery starts the day where it ended, instead of at an
-  // arbitrary state of charge.
-  for (let pass = 0; pass < 2; pass += 1) {
+  // Repeat the day until the battery ends where it started. A fixed two passes
+  // can leave a day credited with charge it began with, which flatters the
+  // saving; this stops as soon as the state of charge is steady.
+  for (let pass = 0; pass < 8; pass += 1) {
+    const startSoc = soc;
     const slots: DaySlot[] = [];
     let solarKwh = 0;
     let loadKwh = 0;
@@ -331,6 +333,7 @@ export function simulateDay(input: SimulationInput, season: Season): DayResult {
     }
 
     result = { slots, solarKwh, loadKwh, importKwh, exportKwh, cost };
+    if (Math.abs(soc - startSoc) < 0.05) break;
   }
 
   return result as DayResult;

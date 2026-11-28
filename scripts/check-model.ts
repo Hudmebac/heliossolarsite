@@ -1,0 +1,281 @@
+// Model checks for the calculator and the ecosystem simulator.
+//
+// Run with: bun scripts/check-model.ts
+//
+// These are invariants, not snapshots: generation is calibrated to a stated
+// yield, costs are the stated unit rates, the saving is the difference between
+// two bills built from the same import and export figures, and every tool that
+// calls modelSystem has to return the same array for the same inputs. If a
+// number in lib/energy.ts moves without the arithmetic behind it, this fails.
+
+import { calculate } from "../lib/solar-calculator";
+import {
+  ENERGY,
+  azimuthFactor,
+  modelSystem,
+  pitchFactor,
+  simulateYear,
+  systemCost,
+} from "../lib/energy";
+
+let failures = 0;
+let checks = 0;
+
+function check(name: string, pass: boolean, detail: string) {
+  checks += 1;
+  if (pass) {
+    console.log(`ok   ${name} - ${detail}`);
+  } else {
+    failures += 1;
+    console.error(`FAIL ${name} - ${detail}`);
+  }
+}
+
+function close(actual: number, expected: number, tolerance: number): boolean {
+  return Math.abs(actual - expected) <= tolerance;
+}
+
+const money = (value: number) => `£${value.toFixed(2)}`;
+const kwh = (value: number) => `${value.toFixed(1)} kWh`;
+
+// The worked example printed on the calculator page: 10 x 430 W panels.
+const input = {
+  roofType: "gable" as const,
+  count: 10,
+  wattage: 430 as const,
+  inverterKwp: 4.3,
+  batteryKwh: 5,
+  azimuth: 180,
+  pitch: 35,
+  irradiance: ENERGY.referenceIrradiance,
+  annualUsage: 3500,
+};
+
+const result = calculate(input);
+const model = modelSystem({
+  kwp: result.kwp,
+  batteryKwh: input.batteryKwh,
+  inverterKwp: input.inverterKwp,
+  annualUsageKwh: input.annualUsage,
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+  irradiance: input.irradiance,
+});
+
+console.log("\nReference case");
+console.log(`  array            ${result.kwp.toFixed(2)} kWp (${input.count} x ${input.wattage} W)`);
+console.log(`  generation       ${kwh(model.year.generationKwh)} (${result.yieldPerKwp} kWh/kWp)`);
+console.log(`  self-consumed    ${kwh(model.year.generationKwh - model.year.exportKwh)}`);
+console.log(`  exported         ${kwh(model.year.exportKwh)}`);
+console.log(`  imported         ${kwh(model.year.importKwh)}`);
+console.log(`  bill             ${money(model.year.bill)} from ${money(model.year.baselineBill)}`);
+console.log(`  saving           ${money(result.annualSaving)}`);
+console.log(`  cost             ${money(result.systemCost)}`);
+console.log(`  payback          ${result.paybackYears.toFixed(2)} years\n`);
+
+// 1. Generation is calibrated to the stated specific yield.
+check(
+  "annual generation",
+  close(model.year.generationKwh, ENERGY.specificYield * result.kwp, 0.5),
+  `${kwh(model.year.generationKwh)} against ${kwh(ENERGY.specificYield * result.kwp)} at 950 kWh/kWp`,
+);
+
+// 2. Direction, pitch and irradiance scale exactly by the published factors.
+const tilted = simulateYear({
+  kwp: result.kwp,
+  batteryKwh: 0,
+  annualUsageKwh: input.annualUsage,
+  evKwhPerDay: 0,
+  tariffId: "standard",
+  azimuth: 90,
+  pitch: 20,
+  irradiance: 2.2,
+});
+const expectedTilted =
+  ENERGY.specificYield *
+  result.kwp *
+  azimuthFactor(90) *
+  pitchFactor(20) *
+  (2.2 / ENERGY.referenceIrradiance);
+check(
+  "east, 20 degrees, 2.2 kWh/m2",
+  close(tilted.generationKwh, expectedTilted, 0.5),
+  `${kwh(tilted.generationKwh)} against ${kwh(expectedTilted)}`,
+);
+
+// 3. Cost is unit rates, rounded to £50, with the minimum job price applied.
+const cost = systemCost({ kwp: result.kwp, batteryKwh: input.batteryKwh, inverterKwp: input.inverterKwp });
+const expectedPanel = Math.max(
+  ENERGY.minimumCost,
+  Math.round((result.kwp * ENERGY.costPerKwp) / 50) * 50,
+);
+const expectedBattery = Math.round((input.batteryKwh * ENERGY.batteryCostPerKwh) / 50) * 50;
+check(
+  "installed cost",
+  cost.total === expectedPanel + expectedBattery,
+  `${money(cost.total)} = ${money(expectedPanel)} array + ${money(expectedBattery)} battery`,
+);
+
+// 4. The saving is the standard-rate baseline minus the modelled bill.
+const billIdentity =
+  (input.annualUsage * ENERGY.importRateP) / 100 +
+  ENERGY.standingChargePerYear -
+  ((model.year.importKwh * ENERGY.importRateP) / 100 -
+    (model.year.exportKwh * ENERGY.exportRateP) / 100 +
+    ENERGY.standingChargePerYear);
+check(
+  "saving equals avoided import plus export income",
+  close(result.annualSaving, billIdentity, 1),
+  `${money(result.annualSaving)} against ${money(billIdentity)}`,
+);
+check(
+  "bill is the modelled import at the standard rate",
+  close(
+    model.year.bill,
+    (model.year.importKwh * ENERGY.importRateP) / 100 -
+      (model.year.exportKwh * ENERGY.exportRateP) / 100 +
+      ENERGY.standingChargePerYear,
+    0.01,
+  ),
+  `${money(model.year.bill)} built from ${kwh(model.year.importKwh)} imported and ${kwh(model.year.exportKwh)} exported`,
+);
+
+// 5. Generation splits into self-consumption and export, with nothing lost.
+check(
+  "generation = self-consumed + exported",
+  close(result.selfConsumedKwh + result.exportedKwh, Math.round(model.year.generationKwh), 1),
+  `${result.selfConsumedKwh} + ${result.exportedKwh} = ${Math.round(model.year.generationKwh)}`,
+);
+
+// 6. Household load matches the annual figure the user typed.
+check(
+  "annual load equals annual usage",
+  close(model.year.loadKwh, input.annualUsage, 0.5),
+  `${kwh(model.year.loadKwh)} against ${kwh(input.annualUsage)}`,
+);
+
+// 7. Payback is cost divided by the saving, and the ROI is its reciprocal.
+check(
+  "payback = cost / annual saving",
+  close(result.paybackYears, result.systemCost / result.annualSaving, 0.001),
+  `${result.paybackYears.toFixed(3)} years`,
+);
+
+// 8. Carbon is generation times the stated factor.
+check(
+  "carbon saved",
+  result.carbonPerYearKg === Math.round(result.annualKwh * ENERGY.carbonFactor),
+  `${result.carbonPerYearKg} kg a year at ${ENERGY.carbonFactor} kg/kWh`,
+);
+
+// 9. A battery cannot make the standard-rate bill worse.
+const noBattery = calculate({ ...input, batteryKwh: 0 });
+check(
+  "battery does not reduce the saving",
+  result.annualSaving >= noBattery.annualSaving,
+  `${money(result.annualSaving)} with battery against ${money(noBattery.annualSaving)} without`,
+);
+
+// 10. The calculator and the simulator agree on generation for the same array.
+const simulator = simulateYear({
+  kwp: result.kwp,
+  batteryKwh: input.batteryKwh,
+  annualUsageKwh: input.annualUsage,
+  evKwhPerDay: 0,
+  tariffId: "standard",
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+  irradiance: input.irradiance,
+});
+check(
+  "calculator and simulator agree",
+  close(simulator.generationKwh, model.year.generationKwh, 0.001) &&
+    close(simulator.savings, model.year.savings, 0.001),
+  `${kwh(simulator.generationKwh)} and ${money(simulator.savings)} in both`,
+);
+
+// 11. Doubling the array doubles generation but not the saving.
+const double = modelSystem({
+  kwp: result.kwp * 2,
+  batteryKwh: input.batteryKwh,
+  annualUsageKwh: input.annualUsage,
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+  irradiance: input.irradiance,
+});
+check(
+  "generation scales with kWp",
+  close(double.year.generationKwh, model.year.generationKwh * 2, 1),
+  `${kwh(double.year.generationKwh)} against ${kwh(model.year.generationKwh * 2)}`,
+);
+check(
+  "a bigger array cannot reduce the saving",
+  double.year.savings >= model.year.savings,
+  `${money(double.year.savings)} against ${money(model.year.savings)}`,
+);
+
+// 12. Time-of-use tariffs are only cheaper when load can be moved.
+const fluxNoBattery = simulateYear({
+  kwp: result.kwp,
+  batteryKwh: 0,
+  annualUsageKwh: input.annualUsage,
+  evKwhPerDay: 0,
+  tariffId: "flux",
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+});
+const flatNoBattery = simulateYear({
+  kwp: result.kwp,
+  batteryKwh: 0,
+  annualUsageKwh: input.annualUsage,
+  evKwhPerDay: 0,
+  tariffId: "standard",
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+});
+check(
+  "an evening peak rate costs more than the flat rate without storage",
+  fluxNoBattery.savings < flatNoBattery.savings,
+  `${money(fluxNoBattery.savings)} on the three-window tariff against ${money(
+    flatNoBattery.savings,
+  )} flat, because the 16:00 to 19:00 peak lands on the evening load`,
+);
+
+// 13. Load follows usage and EV mileage; generation does not.
+const highUse = modelSystem({
+  kwp: result.kwp,
+  batteryKwh: input.batteryKwh,
+  annualUsageKwh: 7000,
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+});
+check(
+  "load follows annual usage",
+  close(highUse.year.loadKwh, 7000, 0.5),
+  `${kwh(highUse.year.loadKwh)} against 7000 kWh entered`,
+);
+check(
+  "generation does not depend on usage",
+  close(highUse.year.generationKwh, model.year.generationKwh, 0.001),
+  `${kwh(highUse.year.generationKwh)} at both 3,500 and 7,000 kWh of use`,
+);
+const withEv = simulateYear({
+  kwp: result.kwp,
+  batteryKwh: input.batteryKwh,
+  annualUsageKwh: input.annualUsage,
+  evKwhPerDay: 7,
+  tariffId: "standard",
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+});
+check(
+  "an EV adds 7 kWh a day to load",
+  close(withEv.loadKwh - model.year.loadKwh, 7 * 365, 1),
+  `${kwh(withEv.loadKwh)} against ${kwh(model.year.loadKwh)} without`,
+);
+
+console.log(`\n${checks - failures}/${checks} checks passed`);
+if (failures > 0) {
+  console.error(`${failures} failed`);
+  process.exit(1);
+}

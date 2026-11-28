@@ -159,7 +159,7 @@ export default function EcosystemSimulator() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const incomingKwp = Number(params.get("kwp"));
-    if (Number.isFinite(incomingKwp) && incomingKwp > 0 && incomingKwp <= 12) setKwp(incomingKwp);
+    if (Number.isFinite(incomingKwp) && incomingKwp > 0 && incomingKwp <= 30) setKwp(incomingKwp);
     const incomingAzimuth = Number(params.get("azimuth"));
     if (Number.isFinite(incomingAzimuth)) {
       setAzimuth(Math.min(359, Math.max(0, Math.round(incomingAzimuth))));
@@ -172,6 +172,20 @@ export default function EcosystemSimulator() {
     if (Number.isFinite(incomingUsage) && incomingUsage > 0) {
       setAnnualUsageKwh(Math.min(30000, Math.max(100, Math.round(incomingUsage))));
     }
+    // The calculator hands over a battery in any whole kWh; the simulator
+    // offers fixed sizes, so use the closest one rather than dropping it.
+    const incomingBattery = Number(params.get("battery"));
+    if (Number.isFinite(incomingBattery) && incomingBattery >= 0) {
+      const nearest = BATTERY_SIZES.reduce((winner, size) =>
+        Math.abs(size - incomingBattery) < Math.abs(winner - incomingBattery) ? size : winner,
+      );
+      setBatteryKwh(nearest);
+    }
+    // A hand-off from the calculator describes a household with no EV, so the
+    // simulator starts from the same load rather than adding one silently.
+    const incomingEv = params.get("ev");
+    if (incomingEv === "0" || incomingEv === "false") setEvOn(false);
+    if (incomingEv === "1" || incomingEv === "true") setEvOn(true);
   }, []);
 
   const input = useMemo(
@@ -206,33 +220,56 @@ export default function EcosystemSimulator() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <div className="space-y-6 lg:order-2">
+      <div className="order-2 space-y-6 lg:order-2">
         <dl className="grid grid-cols-2 gap-px border border-helios-dark/10 bg-helios-dark/10 sm:grid-cols-4">
           <div className="bg-helios-surface p-4">
             <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
               Self-consumption
             </dt>
             <dd className="mt-1 font-serif text-2xl">{year.selfConsumptionPct.toFixed(1)}%</dd>
+            <p className="mt-1 text-[10px] leading-tight text-helios-dark/60">of your solar used at home</p>
           </div>
           <div className="bg-helios-surface p-4">
             <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
               Self-sufficiency
             </dt>
             <dd className="mt-1 font-serif text-2xl">{year.selfSufficiencyPct.toFixed(1)}%</dd>
+            <p className="mt-1 text-[10px] leading-tight text-helios-dark/60">of your load covered</p>
           </div>
           <div className="bg-helios-surface p-4">
             <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
               Bill drop
             </dt>
             <dd className="mt-1 font-serif text-2xl">{dropPct}%</dd>
+            <p className="mt-1 text-[10px] leading-tight text-helios-dark/60">against no solar</p>
           </div>
           <div className="bg-helios-surface p-4">
             <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
               Annual saving
             </dt>
             <dd className="mt-1 font-serif text-2xl">{gbp.format(year.savings)}</dd>
+            <p className="mt-1 text-[10px] leading-tight text-helios-dark/60">over a year</p>
           </div>
         </dl>
+
+        <dl className="grid grid-cols-3 gap-px border border-t-0 border-helios-dark/10 bg-helios-dark/10">
+          {[
+            { label: "Generated", value: Math.round(year.generationKwh) },
+            { label: "Imported", value: Math.round(year.importKwh) },
+            { label: "Exported", value: Math.round(year.exportKwh) },
+          ].map((row) => (
+            <div key={row.label} className="bg-helios-surface px-4 py-3">
+              <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
+                {row.label}
+              </dt>
+              <dd className="mt-0.5 font-serif text-base">{number.format(row.value)} kWh</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs leading-relaxed text-helios-dark/60">
+          Generated minus exported is the solar used on site. Imported makes up the rest of the load;
+          the small gap between those totals is battery round-trip loss.
+        </p>
 
         <p role="status" aria-live="polite" className="sr-only">
           {`Annual bill ${gbp.format(year.bill)}, down from ${gbp.format(
@@ -290,13 +327,17 @@ export default function EcosystemSimulator() {
             <strong className="text-helios-slate">
               {systemPayback > 0 ? `${systemPayback.toFixed(1)} years` : "never, at this saving"}
             </strong>
-            . EV charging moves the saving without adding to that cost, so treat this as the best case.
+            .
+            {evOn
+              ? " EV charging moves the saving without adding to that cost, so treat this as the best case."
+              : ""}
           </p>
           {year.bill <= 0 && (
             <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-gold">
-              Export income and cheap-rate imports cover the standing charge here, so the bill lands at
-              or below zero. That depends on a supplier allowing a 15p export rate alongside a 7.5p
-              import window, and most apply fair-use limits. Treat it as the best case, not the norm.
+              {tariff.cheapWindows.length > 0
+                ? "Cheap-window charging and export income cover the standing charge here, so the bill lands at or below zero. That relies on a supplier paying 15p for exports while also offering a cheap import window, and most schemes apply fair-use limits."
+                : "Export income covers the standing charge here, so the bill lands at or below zero. That relies on a supplier paying 15p for every exported kWh at this array size; most schemes apply fair-use limits or size caps."}{" "}
+              Treat it as the best case, not the norm.
             </p>
           )}
           <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-slate/60">
@@ -418,7 +459,7 @@ export default function EcosystemSimulator() {
         </details>
       </div>
 
-      <div className="space-y-6 lg:order-1">
+      <div className="order-1 space-y-6 lg:order-1">
         <section aria-labelledby="system-config" className="border border-helios-dark/10 bg-helios-surface">
           <h2
             id="system-config"
@@ -444,7 +485,7 @@ export default function EcosystemSimulator() {
                 id="solar-kwp"
                 type="range"
                 min={1}
-                max={10}
+                max={30}
                 step={0.1}
                 value={kwp}
                 onChange={(event) => setKwp(Number(event.target.value))}
@@ -452,8 +493,8 @@ export default function EcosystemSimulator() {
                 aria-describedby="solar-hint"
               />
               <p id="solar-hint" className="mt-1 text-xs text-helios-dark/60">
-                {number.format(Math.round(year.generationKwh))} kWh a year at {ENERGY.specificYield} kWh
-                per kWp before direction and pitch.
+                {number.format(Math.round(year.generationKwh))} kWh a year after direction and pitch,
+                from {ENERGY.specificYield} kWh per kWp due south at 35 degrees.
               </p>
             </div>
 
@@ -643,6 +684,28 @@ export default function EcosystemSimulator() {
             </p>
           </div>
         </section>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-helios-dark/15 bg-helios-slate/95 px-4 py-2 backdrop-blur lg:hidden"
+      >
+        <dl className="mx-auto flex max-w-md items-center justify-between gap-3">
+          <div>
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Annual bill</dt>
+            <dd className="font-serif text-[15px] leading-tight">{gbp.format(year.bill)}</dd>
+          </div>
+          <div>
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Saving a year</dt>
+            <dd className="font-serif text-[15px] leading-tight">{gbp.format(year.savings)}</dd>
+          </div>
+          <div className="text-right">
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Payback</dt>
+            <dd className="font-serif text-[15px] leading-tight">
+              {systemPayback > 0 ? `${systemPayback.toFixed(1)} yrs` : "never"}
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
   );

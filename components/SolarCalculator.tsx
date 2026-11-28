@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   PANEL_WATTAGES,
   ROOF_PROFILES,
@@ -50,7 +50,7 @@ export default function SolarCalculator() {
   const [roofType, setRoofType] = useState<RoofTypeId>("gable");
   const [count, setCount] = useState(10);
   const [wattage, setWattage] = useState<PanelWattage>(430);
-  const [inverterKwp, setInverterKwp] = useState(4);
+  const [inverterKwp, setInverterKwp] = useState(4.3);
   const [batteryKwh, setBatteryKwh] = useState(5);
   const [azimuth, setAzimuth] = useState(180);
   const [pitch, setPitch] = useState(35);
@@ -63,6 +63,16 @@ export default function SolarCalculator() {
   const [heatPump, setHeatPump] = useState(false);
 
   const profile = ROOF_PROFILES.find((candidate) => candidate.id === roofType) ?? ROOF_PROFILES[0];
+  const kwp = (count * wattage) / 1000;
+
+  // An inverter smaller than the array is priced as if it matched the array,
+  // so the control follows the array instead of showing a figure the model
+  // does not use. Raising it by hand stays possible.
+  useEffect(() => {
+    setInverterKwp((current) =>
+      current < kwp ? Math.min(30, Math.ceil(kwp * 10) / 10) : current,
+    );
+  }, [kwp]);
 
   const result = useMemo(
     () =>
@@ -97,7 +107,7 @@ export default function SolarCalculator() {
   const yieldPerKwp = result.kwp > 0 ? Math.round(result.annualKwh / result.kwp) : 0;
 
   function setPanels(value: number) {
-    setCount(Math.min(200, Math.max(1, Math.round(value))));
+    setCount(Math.min(60, Math.max(1, Math.round(value))));
   }
 
   return (
@@ -165,7 +175,7 @@ export default function SolarCalculator() {
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={200}
+                max={60}
                 value={count}
                 onChange={(event) => {
                   const parsed = Number(event.target.value);
@@ -176,13 +186,14 @@ export default function SolarCalculator() {
               <button
                 type="button"
                 onClick={() => setPanels(count + 1)}
-                disabled={count >= 200}
+                disabled={count >= 60}
                 aria-label="One panel more"
                 className="grid h-11 w-11 place-items-center text-xl transition hover:text-helios-gold disabled:opacity-30"
               >
                 +
               </button>
             </div>
+            <p className="mt-1 text-xs text-helios-dark/60">Up to 60 panels.</p>
           </div>
 
           <div className="mt-4">
@@ -215,23 +226,23 @@ export default function SolarCalculator() {
                 Inverter size
               </label>
               <output htmlFor="calc-inverter" className="font-serif text-base">
-                {inverterKwp} kW
+                {inverterKwp.toFixed(1)} kW
               </output>
             </div>
             <input
               id="calc-inverter"
               type="range"
               min={1}
-              max={20}
-              step={0.5}
+              max={30}
+              step={0.1}
               value={inverterKwp}
-              onChange={(event) => setInverterKwp(Number(event.target.value))}
+              onChange={(event) => setInverterKwp(Math.max(kwp, Number(event.target.value)))}
               className="mt-2 h-10 w-full cursor-pointer accent-helios-dark"
               aria-describedby="calc-inverter-hint"
             />
             <p id="calc-inverter-hint" className="mt-1 text-xs text-helios-dark/60">
-              Most installations size the inverter close to the array. A bigger one is only priced here
-              as a surcharge, not as extra yield.
+              This follows the array size unless you raise it. A bigger inverter is only priced here as a
+              surcharge, not as extra yield.
             </p>
           </div>
         </fieldset>
@@ -325,8 +336,9 @@ export default function SolarCalculator() {
               aria-describedby="calc-irradiance-hint"
             />
             <p id="calc-irradiance-hint" className="mt-1 text-xs text-helios-dark/60">
-              Horizontal global irradiation at your postcode. Most of the UK sits between 2.2 and 3.2.
-              At this setting the array yields {number.format(yieldPerKwp)} kWh per kWp a year.
+              Horizontal global irradiation at your postcode. Most of the UK sits between 2.2 and 3.2,
+              so leave it at 2.80 if you do not know your figure. At this setting the array yields{" "}
+              {number.format(yieldPerKwp)} kWh per kWp a year.
             </p>
           </div>
         </fieldset>
@@ -462,7 +474,13 @@ export default function SolarCalculator() {
 
       <div className="space-y-4">
         <div className="border border-helios-dark/10 bg-helios-surface">
-          <dl className="grid grid-cols-2 gap-px bg-helios-dark/10">
+          <div className="flex items-baseline justify-between gap-2 px-4 pt-4 sm:px-5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60">
+              Your result
+            </h2>
+            <p className="text-[10px] uppercase tracking-wider text-helios-dark/60">Updates live</p>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-px bg-helios-dark/10">
             <div className="bg-helios-surface p-4">
               <dt className="text-[10px] font-semibold uppercase tracking-wider text-helios-dark/60">
                 System cost
@@ -573,7 +591,7 @@ export default function SolarCalculator() {
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
-              href={`/ecosystem/?kwp=${result.kwp.toFixed(2)}&azimuth=${azimuth}&pitch=${pitch}&usage=${usage}`}
+              href={`/ecosystem/?kwp=${result.kwp.toFixed(2)}&azimuth=${azimuth}&pitch=${pitch}&usage=${usage}&battery=${batteryKwh}&ev=0`}
               className="inline-flex min-h-[44px] items-center rounded-full bg-helios-gold px-5 text-sm font-medium text-helios-dark transition hover:bg-helios-gold/90"
             >
               Model the whole system
@@ -594,6 +612,28 @@ export default function SolarCalculator() {
             result.annualSaving,
           )}.`}
         </p>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-helios-dark/15 bg-helios-slate/95 px-4 py-2 backdrop-blur lg:hidden"
+      >
+        <dl className="mx-auto flex max-w-md items-center justify-between gap-3">
+          <div>
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Cost</dt>
+            <dd className="font-serif text-[15px] leading-tight">{gbp.format(result.systemCost)}</dd>
+          </div>
+          <div>
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Saving a year</dt>
+            <dd className="font-serif text-[15px] leading-tight">{gbp.format(result.annualSaving)}</dd>
+          </div>
+          <div className="text-right">
+            <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Payback</dt>
+            <dd className="font-serif text-[15px] leading-tight">
+              {result.paybackYears > 0 ? `${result.paybackYears.toFixed(1)} yrs` : "-"}
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
   );
