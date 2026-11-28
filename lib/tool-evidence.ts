@@ -255,7 +255,10 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.batteryCostPerKwh,
     )} per kWh installed, and ${ENERGY.batteryLifetimeYears} years of life before replacement. That
       life is the shorter of the battery and the array, so the verdict on paying back uses it, and
-      replacing the battery later is not modelled. Model assumptions.`,
+      replacing the battery later is not modelled. Capacity fades ${
+      Math.round(ENERGY.batteryFadePerYear * 100)
+    }% a year, our own assumption rather than a warranty figure, so payback counts a smaller saving
+      each year. Model assumptions.`,
   },
   {
     label: "Electric car",

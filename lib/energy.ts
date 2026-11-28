@@ -40,6 +40,9 @@ export const ENERGY = {
   // it with 12. Whether storage pays for itself is judged over the shorter of
   // this and the array's life, and replacement is not modelled.
   batteryLifetimeYears: 12,
+  // Capacity fade, as a share of the starting capacity lost each year. Our own
+  // assumption, not a warranty figure: it leaves about 82% capacity at ten years.
+  batteryFadePerYear: 0.02,
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
   carbonFactor: 0.13096,
   vatAfterRelief: 0.05,
@@ -596,6 +599,25 @@ export type SystemCost = {
   inverterExtra: number;
   total: number;
 };
+
+// Years until a battery's savings have repaid its cost, with the annual saving
+// fading as capacity does. Each year's saving is smaller than the last, so the
+// running total converges: a battery whose first-year saving cannot cover its
+// cost even over an unlimited life returns Infinity rather than a year.
+export function batteryPaybackYears(
+  capital: number,
+  firstYearSaving: number,
+  fadePerYear = ENERGY.batteryFadePerYear,
+): number {
+  if (capital <= 0 || firstYearSaving <= 0) return 0;
+  const fade = Math.min(0.5, Math.max(0, fadePerYear));
+  if (fade === 0) return capital / firstYearSaving;
+  // Cumulative saving after n years is g(1 - (1-fade)^n) / fade, which tends to
+  // g / fade. Above that ceiling the capital is never repaid.
+  if (capital >= firstYearSaving / fade) return Infinity;
+  const years = Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
+  return Math.max(0, years);
+}
 
 // The battery line on its own. A caller that only prices storage should not have
 // to build a whole system and throw the rest away.

@@ -17,6 +17,7 @@ import {
   MONTH_LABELS,
   TARIFFS,
   batteryCost as batteryCostFor,
+  batteryPaybackYears,
   batterySweep,
   recommendedBattery,
   simulateAverageDay,
@@ -266,7 +267,9 @@ export default function EcosystemSimulator() {
   // payback calculation prices every row and the sentence above reports it.
   const paybackFor = (option: { kwh: number; savings: number }) => {
     const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
-    return option.kwh > 0 && gain > 0 ? batteryCapital(option.kwh) / gain : 0;
+    return option.kwh > 0 && gain > 0
+      ? batteryPaybackYears(batteryCapital(option.kwh), gain)
+      : 0;
   };
   // Every size that adds any saving, quickest payback first. One scan answers
   // both questions the section asks: does any size pay for itself, and if not,
@@ -478,7 +481,7 @@ export default function EcosystemSimulator() {
                 returns its own cost in about {paysBack.years.toFixed(0)} years on the extra saving it
                 adds, inside the {batteryLifeYears} years the model credits a battery with.
               </>
-            ) : quickestAny ? (
+            ) : quickestAny && Number.isFinite(quickestAny.years) ? (
               <>
                 storage does not pay for itself at this array and usage. The best of these sizes still
                 takes about {quickestAny.years.toFixed(0)} years to return its own cost on the extra
@@ -486,8 +489,8 @@ export default function EcosystemSimulator() {
               </>
             ) : (
               <>
-                storage does not pay for itself at this array and usage. No size adds enough annual
-                saving to repay its cost at all.
+                storage does not pay for itself at this array and usage. Even the best size never
+                returns its own cost, because the saving fades faster than the cost comes back.
               </>
             )}
           </p>
@@ -543,7 +546,11 @@ export default function EcosystemSimulator() {
                     <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.bill)}</td>
                     <td className="border-b border-helios-dark/5 py-2">{gbp.format(option.savings)}</td>
                     <td className="border-b border-helios-dark/5 py-2">
-                      {option.kwh === 0 ? "-" : payback > 0 ? `${payback.toFixed(0)} yrs` : "never"}
+                      {option.kwh === 0
+                        ? "-"
+                        : payback > 0 && Number.isFinite(payback)
+                          ? `${payback.toFixed(0)} yrs`
+                          : "never"}
                     </td>
                   </tr>
                 );
@@ -557,7 +564,9 @@ export default function EcosystemSimulator() {
             {postRelief
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
-            . A battery is bought for backup and independence as much as for payback.
+            . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age,
+            so a payback figure is the year the faded savings have covered the cost. A battery is bought
+            for backup and independence as much as for payback.
           </p>
 
           <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">
@@ -608,7 +617,9 @@ export default function EcosystemSimulator() {
               round-trip efficiency {Math.round(ENERGY.batteryRoundTrip * 100)}%,
               charged from solar surplus first and then from cheap tariff windows. It is credited
               with {ENERGY.batteryLifetimeYears} years, and the verdict above judges payback over the
-              shorter of that and the array's {ENERGY.lifetimeYears}.
+              shorter of that and the array's {ENERGY.lifetimeYears}. Capacity fades{" "}
+              {Math.round(ENERGY.batteryFadePerYear * 100)}% a year, so each year's saving is counted at
+              the faded capacity.
             </li>
             <li>
               EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the
