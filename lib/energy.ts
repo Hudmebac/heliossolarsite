@@ -607,16 +607,26 @@ export type SystemCost = {
 export function batteryPaybackYears(
   capital: number,
   firstYearSaving: number,
-  fadePerYear: number = ENERGY.batteryFadePerYear,
+  options: {
+    fade?: number;
+    // The year the pack is assumed to stop earning. A payback that would need
+    // longer than this is never reached by the pack that was bought, so it is
+    // reported as unrepayable rather than as a number no pack can deliver.
+    maxYears?: number;
+  } = {},
 ): number {
   if (capital <= 0 || firstYearSaving <= 0) return 0;
-  const fade = Math.min(0.5, Math.max(0, fadePerYear));
-  if (fade === 0) return capital / firstYearSaving;
+  const fade = Math.min(0.5, Math.max(0, options.fade ?? ENERGY.batteryFadePerYear));
+  const maxYears = options.maxYears ?? Infinity;
+  if (fade === 0) {
+    const years = capital / firstYearSaving;
+    return years <= maxYears ? years : Infinity;
+  }
   // Cumulative saving after n years is g(1 - (1-fade)^n) / fade, which tends to
   // g / fade. Above that ceiling the capital is never repaid.
   if (capital >= firstYearSaving / fade) return Infinity;
   const years = Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
-  return Math.max(0, years);
+  return years <= maxYears ? Math.max(0, years) : Infinity;
 }
 
 // The battery line on its own. A caller that only prices storage should not have

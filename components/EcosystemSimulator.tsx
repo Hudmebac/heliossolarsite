@@ -263,26 +263,27 @@ export default function EcosystemSimulator() {
   const batteryCapital = (kwh: number) => batteryCostFor(kwh, vatRate);
   const batteryCost = batteryCapital(batteryKwh);
 
+  // A pack is judged over its own life, not the array's: the shorter of the two.
+  const batteryLifeYears = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
   // The badge marks the cheapest annual bill, not a recommendation, so the same
-  // payback calculation prices every row and the sentence above reports it.
+  // payback calculation prices every row and the verdict reports it. A saving
+  // that would need longer than the pack's life to cover its cost is never
+  // delivered by that pack, so it reads as unrepayable rather than as a number
+  // no pack can reach.
   const paybackFor = (option: { kwh: number; savings: number }) => {
     const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
     return option.kwh > 0 && gain > 0
-      ? batteryPaybackYears(batteryCapital(option.kwh), gain)
+      ? batteryPaybackYears(batteryCapital(option.kwh), gain, { maxYears: batteryLifeYears })
       : 0;
   };
-  // Every size that adds any saving, quickest payback first. One scan answers
-  // both questions the section asks: does any size pay for itself, and if not,
-  // which comes closest.
+  // Quickest first. Every finite row has already been capped at the pack's life,
+  // so the first one is a size that pays back, if any does.
   const repaying = sweepWithCurrent
     .filter((option) => option.kwh > 0)
     .map((option) => ({ kwh: option.kwh, years: paybackFor(option) }))
-    .filter((row) => row.years > 0)
+    .filter((row) => row.years > 0 && Number.isFinite(row.years))
     .sort((a, b) => a.years - b.years);
-  const quickestAny = repaying[0];
-  // A battery is judged over its own life, not the array's: the shorter of the two.
-  const batteryLifeYears = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
-  const paysBack = repaying.find((row) => row.years <= batteryLifeYears);
+  const paysBack = repaying[0];
 
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
@@ -479,20 +480,21 @@ export default function EcosystemSimulator() {
               <>
                 storage pays for itself at this array and usage, at {paysBack.kwh} kWh. That size
                 returns its own cost in about {paysBack.years.toFixed(0)} years on the extra saving it
-                adds, inside the {batteryLifeYears} years the model credits a battery with.
-              </>
-            ) : quickestAny && Number.isFinite(quickestAny.years) ? (
-              <>
-                storage does not pay for itself at this array and usage. The quickest size here does
-                not return its own cost inside the {batteryLifeYears} years the model credits a battery
-                with, and the payback column shows how far past that it runs.
+                adds, before the pack would need replacing at {batteryLifeYears} years.
               </>
             ) : (
               <>
-                storage does not pay for itself at this array and usage. Even the best size never
-                returns its own cost, because the saving fades faster than the cost comes back.
+                storage does not pay for itself at this array and usage. No size returns its own cost
+                before the pack would need replacing at {batteryLifeYears} years, so every row reads as
+                never repaying.
               </>
             )}
+          </p>
+
+          <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
+            Every figure here prices one pack. Keeping storage for the array's {ENERGY.lifetimeYears}{" "}
+            years would need a replacement at year {batteryLifeYears}, and no payback above includes
+            that second purchase.
           </p>
 
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
@@ -573,8 +575,9 @@ export default function EcosystemSimulator() {
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
             . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age,
-            so a payback figure is the year the faded savings have covered the cost. Backup power and
-            independence are the usual reasons to buy one, and neither is priced here.
+            so a payback figure is the year the faded savings have covered the cost. The pack stops
+            earning at {batteryLifeYears} years, so a payback that would need longer is shown as never.
+            Backup power and independence are the usual reasons to buy one, and neither is priced here.
           </p>
 
           <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">
@@ -627,7 +630,7 @@ export default function EcosystemSimulator() {
               with {ENERGY.batteryLifetimeYears} years, and the verdict above judges payback over the
               shorter of that and the array's {ENERGY.lifetimeYears}. Capacity fades{" "}
               {Math.round(ENERGY.batteryFadePerYear * 100)}% a year, so each year's saving is counted at
-              the faded capacity.
+              the faded capacity. A replacement pack at that point is not priced.
             </li>
             <li>
               EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the

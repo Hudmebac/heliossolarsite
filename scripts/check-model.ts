@@ -302,7 +302,7 @@ const reachableGain = unitCapital * fade * 2;
 const simpleYears = unitCapital / reachableGain;
 check(
   "zero fade is the simple division",
-  close(batteryPaybackYears(unitCapital, reachableGain, 0), simpleYears, 0.001),
+  close(batteryPaybackYears(unitCapital, reachableGain, { fade: 0 }), simpleYears, 0.001),
   `${simpleYears.toFixed(1)} years`,
 );
 
@@ -311,6 +311,18 @@ check(
   "fade lengthens the payback",
   fadedYears > simpleYears,
   `${fadedYears.toFixed(1)} years against ${simpleYears.toFixed(1)} without fade`,
+);
+
+// A payback that would need longer than the pack's life is never delivered by the
+// pack that was bought, so the table reports it as never rather than as a figure
+// no pack can reach.
+const slowGain = unitCapital * fade * 1.6;
+const slowUncapped = batteryPaybackYears(unitCapital, slowGain);
+check(
+  "a payback beyond the pack's life is never",
+  Number.isFinite(slowUncapped) &&
+    batteryPaybackYears(unitCapital, slowGain, { maxYears: batteryLife }) === Infinity,
+  `${slowUncapped.toFixed(1)} years uncapped, never against a ${batteryLife}-year life`,
 );
 
 check(
@@ -336,7 +348,8 @@ function batteryPaybackCase(
     tariffId,
   });
   const gain = fitted.savings - none.savings;
-  return gain > 0 ? batteryPaybackYears(batteryCost(batteryKwh), gain) : 0;
+  // The same cap the page applies: a payback past the pack's life is never.
+  return gain > 0 ? batteryPaybackYears(batteryCost(batteryKwh), gain, { maxYears: batteryLife }) : 0;
 }
 
 const noPayback = batteryPaybackCase(4.3, 2500, "standard", 2);
