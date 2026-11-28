@@ -245,6 +245,50 @@ html[data-theme="contrast"] {
 :is([data-theme="dark"], [data-theme="future"], [data-theme="ember"]) .text-emerald-800 {
   color: #bbf7d0;
 }
+/* ---------- hero copy ---------- */
+/* Animated here rather than with framer-motion, which stamped opacity: 0 on
+   every line in the HTML and left the copy hidden until the bundle had loaded
+   and hydrated. This runs off the stylesheet, so the words are painted on the
+   first frame. One rise per block, the same spacing as before. */
+.hero-copy > * {
+  animation: hero-copy-in 0.75s ease-out both;
+}
+
+.hero-copy > *:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.hero-copy > *:nth-child(3) {
+  animation-delay: 0.23s;
+}
+
+.hero-copy > *:nth-child(4) {
+  animation-delay: 0.32s;
+}
+
+.hero-copy > *:nth-child(5) {
+  animation-delay: 0.41s;
+}
+
+.hero-copy > *:nth-child(6) {
+  animation-delay: 0.5s;
+}
+
+.hero-copy > *:nth-child(7) {
+  animation-delay: 0.59s;
+}
+
+@keyframes hero-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- hero scene: one day, looped ---------- */
 /* Drawn inline as SVG and animated here, so the scene costs no request and
    cannot delay the copy above it. A 30 second cycle: the sun climbs off the
@@ -497,6 +541,10 @@ html[data-theme="contrast"] {
 
 /* A still, finished frame for anyone who asked for less motion. */
 @media (prefers-reduced-motion: reduce) {
+  .hero-copy > * {
+    animation: none;
+  }
+
   .hero-sky-day,
   .hero-sky-dusk,
   .hero-sun,
