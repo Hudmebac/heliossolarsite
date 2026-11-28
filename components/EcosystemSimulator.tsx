@@ -538,7 +538,7 @@ export default function EcosystemSimulator() {
             <p className="mt-2 leading-relaxed text-helios-dark/60">
               No grant currently pays for a battery, so the payback above is the full-price position.
               Every scheme is listed with what it does for storage, and each link is the scheme's own
-              page, read 24 November 2026.
+              page; the sources panel below carries the date each was read.
             </p>
             <ul className="mt-2 space-y-2">
               {GRANTS.map((grant) => (
