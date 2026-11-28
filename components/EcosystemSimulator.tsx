@@ -9,15 +9,15 @@ import { bearingLabel } from "@/lib/roof-design";
 import {
   BATTERY_SIZES,
   ENERGY,
-  SEASONS,
-  SEASON_LABELS,
+  MONTH_IDS,
+  MONTH_LABELS,
   TARIFFS,
   batterySweep,
   recommendedBattery,
-  simulateDay,
+  simulateAverageDay,
   simulateYear,
   systemCost,
-  type Season,
+  type MonthId,
   type TariffId,
 } from "@/lib/energy";
 
@@ -48,8 +48,34 @@ const GAS_USAGE_HINT =
 const ELECTRIC_USAGE_HINT =
   "No gas means heating and hot water sit on the electricity bill. An all-electric 4-5 bed home with a heat pump uses 8,000 to 11,800 kWh a year; 5,800 kWh is the smaller-home case this model already used. Your meter reading beats any average.";
 
-function ProfileChart({ season, input }: { season: Season; input: Parameters<typeof simulateDay>[0] }) {
-  const day = useMemo(() => simulateDay(input, season), [input, season]);
+type ProfileId = MonthId | "q1" | "q2" | "q3" | "q4" | "year";
+
+const QUARTER_MONTHS: Record<"q1" | "q2" | "q3" | "q4", MonthId[]> = {
+  q1: ["jan", "feb", "mar"],
+  q2: ["apr", "may", "jun"],
+  q3: ["jul", "aug", "sep"],
+  q4: ["oct", "nov", "dec"],
+};
+
+const PROFILE_LABELS: Record<ProfileId, string> = {
+  ...MONTH_LABELS,
+  q1: "Q1 average (Jan to Mar)",
+  q2: "Q2 average (Apr to Jun)",
+  q3: "Q3 average (Jul to Sep)",
+  q4: "Q4 average (Oct to Dec)",
+  year: "Year average",
+};
+
+function profilePeriods(profile: ProfileId): MonthId[] {
+  if (profile === "year") return MONTH_IDS;
+  if (profile === "q1" || profile === "q2" || profile === "q3" || profile === "q4") {
+    return QUARTER_MONTHS[profile];
+  }
+  return [profile];
+}
+
+function ProfileChart({ profile, input }: { profile: ProfileId; input: Parameters<typeof simulateAverageDay>[0] }) {
+  const day = useMemo(() => simulateAverageDay(input, profilePeriods(profile)), [input, profile]);
 
   const width = 720;
   const height = 240;
@@ -88,7 +114,7 @@ function ProfileChart({ season, input }: { season: Season; input: Parameters<typ
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full"
         role="img"
-        aria-label={`${SEASON_LABELS[season]} profile. Peak solar ${peakKw.toFixed(
+        aria-label={`${PROFILE_LABELS[profile]}. Peak solar ${peakKw.toFixed(
           1,
         )} kilowatts, ${Math.round(day.solarKwh)} kilowatt hours generated, ${Math.round(
           day.loadKwh,
@@ -164,7 +190,7 @@ export default function EcosystemSimulator() {
   const [evKwhPerDay, setEvKwhPerDay] = useState(7);
   // The standard tariff is the shared assumption the other two tools use.
   const [tariffId, setTariffId] = useState<TariffId>("standard");
-  const [season, setSeason] = useState<Season>("winter");
+  const [profile, setProfile] = useState<ProfileId>("jan");
 
   // The roof designer and the calculator hand over the array, its direction and
   // its pitch, so this page models the same system rather than a new one.
@@ -324,25 +350,43 @@ export default function EcosystemSimulator() {
             <p className="text-xs text-helios-dark/60">{tariff.label} simulation</p>
           </div>
 
-          <div role="group" aria-label="Month" className="mt-3 flex flex-wrap gap-1.5">
-            {SEASONS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setSeason(option)}
-                aria-pressed={option === season}
-                className={`min-h-[40px] border px-3 text-xs transition ${
-                  option === season
-                    ? "border-helios-dark bg-helios-dark text-helios-slate"
-                    : "border-helios-dark/15 text-helios-dark/70 hover:border-helios-gold"
-                }`}
-              >
-                {SEASON_LABELS[option]}
-              </button>
-            ))}
+          <div className="mt-3">
+            <label
+              htmlFor="profile-period"
+              className="text-[11px] font-semibold uppercase tracking-wider text-helios-dark/60"
+            >
+              Show
+            </label>
+            <select
+              id="profile-period"
+              value={profile}
+              onChange={(event) => setProfile(event.target.value as ProfileId)}
+              className="mt-1 h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
+            >
+              <optgroup label="All months">
+                {MONTH_IDS.map((month) => (
+                  <option key={month} value={month}>
+                    {MONTH_LABELS[month]}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Quarters">
+                <option value="q1">Q1 average (Jan to Mar)</option>
+                <option value="q2">Q2 average (Apr to Jun)</option>
+                <option value="q3">Q3 average (Jul to Sep)</option>
+                <option value="q4">Q4 average (Oct to Dec)</option>
+              </optgroup>
+              <optgroup label="Year">
+                <option value="year">Year average</option>
+              </optgroup>
+            </select>
+            <p className="mt-1 text-xs leading-relaxed text-helios-dark/60">
+              January, April, July and October are the four modelled days; the months between them
+              are interpolated. Quarters and the year are the average of their months.
+            </p>
           </div>
 
-          <ProfileChart season={season} input={input} />
+          <ProfileChart profile={profile} input={input} />
         </section>
 
         <section aria-labelledby="bottom-line" className="border border-helios-dark/10 bg-helios-dark p-5 text-helios-slate sm:p-6">

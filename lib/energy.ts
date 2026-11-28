@@ -149,10 +149,86 @@ export const SEASON_LABELS: Record<Season, string> = {
   autumn: "October",
 };
 
+export type MonthId =
+  | "jan"
+  | "feb"
+  | "mar"
+  | "apr"
+  | "may"
+  | "jun"
+  | "jul"
+  | "aug"
+  | "sep"
+  | "oct"
+  | "nov"
+  | "dec";
+
+export const MONTH_IDS: MonthId[] = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+
+export const MONTH_LABELS: Record<MonthId, string> = {
+  jan: "January",
+  feb: "February",
+  mar: "March",
+  apr: "April",
+  may: "May",
+  jun: "June",
+  jul: "July",
+  aug: "August",
+  sep: "September",
+  oct: "October",
+  nov: "November",
+  dec: "December",
+};
+
+type DaySpec = { sunrise: number; sunset: number; peak: number };
+
+// The annual model runs on four representative seasons. The chart allows any
+// month, so the months between the anchors are interpolated from them rather
+// than pretending to a fifth set of measured days. January, April, July and
+// October keep the season values exactly.
+const MONTH_SPEC = (() => {
+  const spec = {} as Record<MonthId, DaySpec>;
+  const anchorMonths: MonthId[] = ["jan", "apr", "jul", "oct"];
+  const anchorSeasons: Season[] = ["winter", "spring", "summer", "autumn"];
+  const blend = (from: DaySpec, to: DaySpec, fraction: number): DaySpec => ({
+    sunrise: from.sunrise + (to.sunrise - from.sunrise) * fraction,
+    sunset: from.sunset + (to.sunset - from.sunset) * fraction,
+    peak: from.peak + (to.peak - from.peak) * fraction,
+  });
+
+  anchorMonths.forEach((month, index) => {
+    const season = SEASON_SPEC[anchorSeasons[index]];
+    spec[month] = { sunrise: season.sunrise, sunset: season.sunset, peak: season.peak };
+  });
+
+  anchorMonths.forEach((_, index) => {
+    const from = SEASON_SPEC[anchorSeasons[index]];
+    const to = SEASON_SPEC[anchorSeasons[(index + 1) % anchorSeasons.length]];
+    for (const offset of [1, 2]) {
+      const month = MONTH_IDS[index * 3 + offset];
+      spec[month] = blend(from, to, offset / 3);
+    }
+  });
+
+  return spec;
+})();
+
 // Fraction of rated kWp produced at a given half hour, before calibration.
-function rawSolar(season: Season, slot: number): number {
+function rawSolar(spec: DaySpec, slot: number): number {
   const hour = slot / 2;
-  const spec = SEASON_SPEC[season];
   if (hour < spec.sunrise || hour > spec.sunset) return 0;
   const through = (hour - spec.sunrise) / (spec.sunset - spec.sunrise);
   return spec.peak * Math.pow(Math.sin(Math.PI * through), 1.4);
@@ -164,7 +240,7 @@ const SOLAR_CALIBRATION = (() => {
   let rawPerKwp = 0;
   for (const season of SEASONS) {
     let day = 0;
-    for (let slot = 0; slot < SLOTS; slot += 1) day += rawSolar(season, slot) * 0.5;
+    for (let slot = 0; slot < SLOTS; slot += 1) day += rawSolar(SEASON_SPEC[season], slot) * 0.5;
     rawPerKwp += day * SEASON_SPEC[season].weight;
   }
   return ENERGY.specificYield / rawPerKwp;
@@ -260,7 +336,10 @@ function planEv(input: SimulationInput, tariff: Tariff): number[] {
   return plan;
 }
 
-export function simulateDay(input: SimulationInput, season: Season): DayResult {
+export function simulateDay(input: SimulationInput, period: Season | MonthId): DayResult {
+  const spec = (SEASONS as readonly string[]).includes(period)
+    ? SEASON_SPEC[period as Season]
+    : MONTH_SPEC[period as MonthId];
   const tariff = tariffById(input.tariffId);
   const efficiency = Math.sqrt(ENERGY.batteryRoundTrip);
   const usableKwh = input.batteryKwh * ENERGY.batteryUsableShare;
@@ -286,7 +365,7 @@ export function simulateDay(input: SimulationInput, season: Season): DayResult {
     let cost = 0;
 
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const solarKwhSlot = rawSolar(season, slot) * solarScale * 0.5;
+      const solarKwhSlot = rawSolar(spec, slot) * solarScale * 0.5;
       const loadKwhSlot = LOAD_WEIGHTS[slot] * dailyHouseholdKwh + evPlan[slot];
       const price = rateAt(tariff, slot);
 
@@ -337,6 +416,35 @@ export function simulateDay(input: SimulationInput, season: Season): DayResult {
   }
 
   return result as DayResult;
+}
+
+// A quarter or a year is shown as the average of the modelled days in it, so
+// the chart keeps the shape of a real day rather than inventing a new profile.
+export function simulateAverageDay(
+  input: SimulationInput,
+  periods: (Season | MonthId)[],
+): DayResult {
+  const days = periods.map((period) => simulateDay(input, period));
+  if (days.length === 1) return days[0];
+
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  const slots = days[0].slots.map((slot, index) => ({
+    slot: slot.slot,
+    solarKw: average(days.map((day) => day.slots[index].solarKw)),
+    loadKw: average(days.map((day) => day.slots[index].loadKw)),
+    socPct: average(days.map((day) => day.slots[index].socPct)),
+    priceP: slot.priceP,
+  }));
+
+  return {
+    slots,
+    solarKwh: average(days.map((day) => day.solarKwh)),
+    loadKwh: average(days.map((day) => day.loadKwh)),
+    importKwh: average(days.map((day) => day.importKwh)),
+    exportKwh: average(days.map((day) => day.exportKwh)),
+    cost: average(days.map((day) => day.cost)),
+  };
 }
 
 export type YearResult = {
