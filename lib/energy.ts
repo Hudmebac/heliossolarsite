@@ -47,6 +47,20 @@ export const ENERGY = {
   // alternative, a second pack inheriting the first one's fade, is worse for the
   // buyer and would make every replacement result identical or later.
   batteryFadeResetsOnReplacement: true,
+  // The model's price path, in today's money: the saving grows with this each
+  // year, so capital, grants and the printed pounds all stay in present-day
+  // terms. Our assumption, and not a forecast: Ofgem's own cap moved from 26.32p
+  // to 32.69p between the two quarters in CAP_REFERENCE below.
+  energyPriceRise: 0.03,
+  // Output declines as the modules age. NREL's review of field measurements puts
+  // the median at 0.5% a year, and the model charges that every year.
+  panelDegradationPerYear: 0.005,
+  // One inverter is expected during the array's life. The Energy Saving Trust
+  // puts the replacement at around year 12; the price below is ours, inside the
+  // £500 to £1,500 a domestic replacement is quoted at, and scales with the array.
+  inverterReplacementYear: 12,
+  inverterReplacementFloor: 800,
+  inverterReplacementPerKwp: 200,
   // DESNZ 2026, UK electricity generated, kg CO2e per kWh.
   carbonFactor: 0.13096,
   vatAfterRelief: 0.05,
@@ -66,6 +80,10 @@ export const CAP_REFERENCE = {
   // Ofgem average electricity standing charge over the same period: 54.83p a
   // day, £200.13 a year.
   standingChargePerYear: 200.13,
+  // The next cap, which is the dated evidence that prices move at all: the same
+  // average unit rate is 32.69p for the following quarter.
+  nextPeriod: "1 January to 31 March 2027",
+  nextImportRateP: 32.69,
 } as const;
 
 // ---------- orientation and local sun ----------
@@ -597,6 +615,65 @@ const roundTo = (value: number, step: number) => Math.round(value / step) * step
 
 export const roundKwh = (value: number) => Math.round(value / 10) * 10;
 
+// ---------- payback ----------
+
+// What a saving is worth once it is allowed to change. Prices rise in real
+// terms, output declines as the panels age, and the kit that wears out is bought
+// again. The capital is in today's money, so the rise is a real one: it is what
+// electricity does above general inflation, not the headline bill increase.
+export type PaybackOptions = {
+  // Annual rise in the price of electricity, above general inflation.
+  rise?: number;
+  // Annual fall in generation, from module degradation.
+  decay?: number;
+  // Work that has to be paid for again during the life, at the year it falls.
+  extraCosts?: { year: number; amount: number; label?: string }[];
+  maxYears?: number;
+};
+
+// Years until the running saving covers the capital and anything replaced along
+// the way. Returns Infinity when that has not happened inside the horizon, which
+// is how a system that never repays is reported rather than as a made-up year.
+export function paybackYears(
+  capital: number,
+  firstYearSaving: number,
+  options: PaybackOptions = {},
+): number {
+  if (capital <= 0) return 0;
+  if (firstYearSaving <= 0) return Infinity;
+  const rise = Math.max(-0.5, options.rise ?? ENERGY.energyPriceRise);
+  const decay = Math.min(0.5, Math.max(0, options.decay ?? ENERGY.panelDegradationPerYear));
+  const maxYears = Math.max(1, Math.floor(options.maxYears ?? ENERGY.lifetimeYears));
+  const extraCosts = options.extraCosts ?? [];
+
+  let saved = 0;
+  let spend = capital;
+  for (let year = 1; year <= maxYears; year += 1) {
+    saved += firstYearSaving * Math.pow(1 + rise, year - 1) * Math.pow(1 - decay, year - 1);
+    for (const cost of extraCosts) if (cost.year === year) spend += Math.max(0, cost.amount);
+    if (saved >= spend) return year;
+  }
+  return Infinity;
+}
+
+// The inverter that has to be bought again, priced at our own per-kWp rate with
+// a floor inside the £500 to £1,500 range a domestic replacement is quoted at.
+export function inverterReplacementCost(kwp: number): number {
+  return roundTo(
+    Math.max(ENERGY.inverterReplacementFloor, Math.max(0, kwp) * ENERGY.inverterReplacementPerKwp),
+    50,
+  );
+}
+
+// A 0% loan for the capital. At zero interest the total repaid is the amount
+// borrowed, so the payback in cash does not move; the instalment is the number a
+// household actually has to find each month.
+export function zeroRateLoan(amount: number, months = 60) {
+  const principal = Math.max(0, amount);
+  const term = Math.max(1, Math.floor(months));
+  return { monthly: principal / term, total: principal, interest: 0, months: term };
+}
+
 export type SystemCost = {
   panelCost: number;
   batteryCost: number;
@@ -604,15 +681,18 @@ export type SystemCost = {
   total: number;
 };
 
-// Years until a battery's savings have repaid its cost, with the annual saving
-// fading as capacity does. Each year's saving is smaller than the last, so the
-// running total converges: a battery whose first-year saving cannot cover its
-// cost even over an unlimited life returns Infinity rather than a year.
+// Years until a battery's savings have repaid its cost. Prices push the saving
+// up and capacity fade pulls it down; "k" is the two combined, the factor each
+// year's saving is multiplied by. If k is below one the running total converges
+// on g / (1-k), so a battery above that ceiling never repays whatever its life.
 export function batteryPaybackYears(
   capital: number,
   firstYearSaving: number,
   options: {
     fade?: number;
+    // The annual rise in the price of electricity, in real terms. The same
+    // assumption the array's payback uses, so the two cannot disagree.
+    rise?: number;
     // The year the pack is assumed to stop earning. A payback that would need
     // longer than this is never reached by the pack that was bought, so it is
     // reported as unrepayable rather than as a number no pack can deliver.
@@ -621,15 +701,22 @@ export function batteryPaybackYears(
 ): number {
   if (capital <= 0 || firstYearSaving <= 0) return 0;
   const fade = Math.min(0.5, Math.max(0, options.fade ?? ENERGY.batteryFadePerYear));
+  const rise = Math.max(-0.5, options.rise ?? ENERGY.energyPriceRise);
   const maxYears = options.maxYears ?? Infinity;
-  // Cumulative saving after n years is g(1 - (1-fade)^n) / fade, which converges
-  // on g / fade, so a capital above that ceiling is never repaid whatever the life.
-  const years =
-    fade === 0
-      ? capital / firstYearSaving
-      : capital >= firstYearSaving / fade
+  const k = (1 + rise) * (1 - fade);
+
+  let years: number;
+  if (Math.abs(k - 1) < 1e-12) {
+    years = capital / firstYearSaving;
+  } else if (k < 1) {
+    years =
+      capital >= firstYearSaving / (1 - k)
         ? Infinity
-        : Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
+        : Math.log(1 - (capital * (1 - k)) / firstYearSaving) / Math.log(k);
+  } else {
+    // Savings growing faster than fade always reach any capital eventually.
+    years = Math.log(1 + (capital * (k - 1)) / firstYearSaving) / Math.log(k);
+  }
   return years <= maxYears ? years : Infinity;
 }
 
@@ -642,10 +729,11 @@ export function batteryPaybackYears(
 export function batteryPaybackWithReplacement(
   capital: number,
   firstYearSaving: number,
-  options: { fade?: number; lifeYears?: number; packs?: number } = {},
+  options: { fade?: number; rise?: number; lifeYears?: number; packs?: number } = {},
 ): number {
   if (capital <= 0 || firstYearSaving <= 0) return 0;
   const fade = Math.min(0.5, Math.max(0, options.fade ?? ENERGY.batteryFadePerYear));
+  const rise = Math.max(-0.5, options.rise ?? ENERGY.energyPriceRise);
   const life = Math.max(1, Math.floor(options.lifeYears ?? ENERGY.batteryLifetimeYears));
   const packs = Math.max(1, Math.floor(options.packs ?? 2));
   // A pack bought on the array's last day earns nothing, so the horizon stops at
@@ -657,7 +745,7 @@ export function batteryPaybackWithReplacement(
   let saved = 0;
   for (let year = 1; year <= horizon; year += 1) {
     const age = resets ? (year - 1) % life : year - 1;
-    saved += firstYearSaving * Math.pow(1 - fade, age);
+    saved += firstYearSaving * Math.pow(1 + rise, year - 1) * Math.pow(1 - fade, age);
     // Compare only once every pack is bought, or the first pack alone would look
     // like it repaid the pair.
     if (year > (packs - 1) * life && saved >= spend) return year;
@@ -700,9 +788,16 @@ export function systemCost(input: {
 
 export type SystemModel = {
   cost: SystemCost;
+  // What is left to repay: the capital after any grant, with VAT already in cost.
+  netCost: number;
   year: YearResult;
   annualSaving: number;
+  // The figure before anything is allowed to change: net cost over year one.
+  simplePaybackYears: number;
+  // The published figure: rising prices, declining output and one inverter.
   paybackYears: number;
+  // The inverter replacement the modelled payback includes.
+  inverterReplacement: number;
   returnPct: number;
 };
 
@@ -720,6 +815,9 @@ export function modelSystem(input: {
   // Zero is the relief that runs to 31 March 2027; pass ENERGY.vatAfterRelief
   // for work installed from 1 April 2027. Every tool passes the same basis.
   vatRate?: number;
+  // A capital grant, if a household wins one. None of the schemes currently
+  // funds solar PV on its own, so this is zero unless the caller knows better.
+  grantGbp?: number;
 }): SystemModel {
   const year = simulateYear({
     kwp: input.kwp,
@@ -734,12 +832,21 @@ export function modelSystem(input: {
 
   const cost = systemCost(input);
   const annualSaving = Math.max(0, Math.round(year.savings));
+  const netCost = Math.max(0, cost.total - Math.max(0, input.grantGbp ?? 0));
+  const inverterReplacement = inverterReplacementCost(input.kwp);
 
   return {
     cost,
+    netCost,
     year,
     annualSaving,
-    paybackYears: annualSaving > 0 ? cost.total / annualSaving : 0,
-    returnPct: cost.total > 0 ? (annualSaving / cost.total) * 100 : 0,
+    simplePaybackYears: annualSaving > 0 ? netCost / annualSaving : Infinity,
+    paybackYears: paybackYears(netCost, annualSaving, {
+      extraCosts: [
+        { year: ENERGY.inverterReplacementYear, amount: inverterReplacement, label: "inverter" },
+      ],
+    }),
+    inverterReplacement,
+    returnPct: netCost > 0 ? (annualSaving / netCost) * 100 : 0,
   };
 }

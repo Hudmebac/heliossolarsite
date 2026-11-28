@@ -80,7 +80,45 @@ const PVGIS: EvidenceSource = {
 
 const OFGEM_CAP: EvidenceSource = {
   label: "Ofgem, energy price cap unit rates and standing charges",
+  detail: `${pence(CAP_REFERENCE.importRateP)} average electricity for ${CAP_REFERENCE.period}, then ${pence(
+    CAP_REFERENCE.nextImportRateP,
+  )} for ${CAP_REFERENCE.nextPeriod}; ${pence(
+    (CAP_REFERENCE.standingChargePerYear * 100) / 365,
+  )} a day standing charge.`,
   url: "https://www.ofgem.gov.uk/your-energy-supply/your-energy-bill/energy-price-cap-unit-rates-and-standing-charges",
+  read: "read 28 November 2026",
+};
+
+const IFS_PRICES: EvidenceSource = {
+  label: "Institute for Fiscal Studies, Electricity prices, September 2026",
+  detail:
+    "UK domestic electricity has risen faster than other goods and services since 1990, on DESNZ and IEA data. The direction is measured; the rate this model uses is its own.",
+  url: "https://ifs.org.uk/system/files/2026-09/Electricity-prices-Sept-26.pdf",
+  published: "published 22 September 2026",
+  read: "read 28 November 2026",
+};
+
+const NREL_DEGRADATION: EvidenceSource = {
+  label: "NREL, Photovoltaic degradation rates: an analytical review",
+  detail:
+    "Nearly 2,000 field measurements, median degradation 0.5% a year, which is the rate this model charges.",
+  url: "https://docs.nlr.gov/docs/fy12osti/51664.pdf",
+  read: "read 28 November 2026",
+};
+
+const EST_SOLAR: EvidenceSource = {
+  label: "Energy Saving Trust, solar panels: costs, savings and benefits",
+  detail:
+    "Panels last 25 years or more; an inverter needs replacing after around 12 years. That is the replacement year the model uses.",
+  url: "https://energysavingtrust.org.uk/advice/solar-panels/",
+  read: "read 28 November 2026",
+};
+
+const INVERTER_COST: EvidenceSource = {
+  label: "GreenMatch, solar PV inverter replacement cost in the UK",
+  detail:
+    "A domestic string inverter replacement is quoted at £500 to £1,500 installed. The model prices it inside that range, scaled to the array.",
+  url: "https://www.greenmatch.co.uk/solar-energy/inverter-replacement",
   read: "read 28 November 2026",
 };
 
@@ -152,8 +190,18 @@ export const CALCULATOR_ASSUMPTIONS: EvidenceItem[] = [
     text: `${ENERGY.carbonFactor} kg CO2e per kWh, the DESNZ 2026 factor for UK grid electricity generated, held flat for ${ENERGY.lifetimeYears} years. A cleaner grid would lower the saving.`,
   },
   {
-    label: "Payback and return",
-    text: "Cost divided by the first-year saving, with no inflation, degradation, tariff change or finance cost. Model assumption.",
+    label: "Payback",
+    text: `The capital after any grant, set against a saving that grows ${Math.round(
+      ENERGY.energyPriceRise * 100,
+    )}% a year in real terms while output falls ${(ENERGY.panelDegradationPerYear * 100).toFixed(
+      1,
+    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. The page also prints the flat-price answer, which is capital divided by year one. The price rise and the inverter price are model assumptions; the decline is NREL's median and the year is the Energy Saving Trust's.`,
+  },
+  {
+    label: "Finance",
+    text: `The Warm Homes Loan Scheme lends up to ${gbp.format(
+      LOAN_CAP,
+    )} for solar and the same again for a battery, and some lenders charge no interest. At 0% the total repaid is the amount borrowed, so it changes when you pay, not the payback; the monthly instalment is printed because that is what has to be found. A loan is not a grant.`,
   },
   {
     label: "One model",
@@ -203,6 +251,11 @@ export const CALCULATOR_SOURCES: EvidenceSource[] = [
     published: "published 11 June 2026",
     read: "read 24 November 2026",
   },
+  OFGEM_CAP,
+  IFS_PRICES,
+  NREL_DEGRADATION,
+  EST_SOLAR,
+  INVERTER_COST,
 ];
 
 // ---------- the roof designer ----------
@@ -226,11 +279,23 @@ export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
   RATES_ASSUMPTION,
   {
     label: "Payback",
-    text: "Cost divided by the first-year saving, with no inflation, degradation, tariff change, battery or finance cost. Model assumption.",
+    text: `Cost divided into a saving that grows ${Math.round(
+      ENERGY.energyPriceRise * 100,
+    )}% a year in real terms while output falls ${(ENERGY.panelDegradationPerYear * 100).toFixed(
+      1,
+    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. No battery, finance or tariff change beyond the shared rates. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. Model assumptions, on NREL's decline and the Energy Saving Trust's replacement year.`,
   },
 ];
 
-export const ROOF_DESIGNER_SOURCES: EvidenceSource[] = [MCS_METHOD, PVGIS, OFGEM_CAP, OFGEM_SEG];
+export const ROOF_DESIGNER_SOURCES: EvidenceSource[] = [
+  MCS_METHOD,
+  PVGIS,
+  OFGEM_CAP,
+  OFGEM_SEG,
+  NREL_DEGRADATION,
+  EST_SOLAR,
+  INVERTER_COST,
+];
 
 // ---------- the ecosystem simulator ----------
 
@@ -259,7 +324,27 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       longer than that life is reported as never. A replacement is priced at the same rate and assumed
       to start back at full capacity. Capacity fades ${
       Math.round(ENERGY.batteryFadePerYear * 100)
-    }% a year, an assumption of ours rather than a warranty figure. Model assumptions.`,
+    }% a year, an assumption of ours rather than a warranty figure, while the saving rises ${
+      Math.round(ENERGY.energyPriceRise * 100)
+    }% a year with prices, so each year's saving is the last one times both. Model assumptions.`,
+  },
+  {
+    label: "Price rise and replacement",
+    text: `Savings grow ${Math.round(
+      ENERGY.energyPriceRise * 100,
+    )}% a year in real terms. That rate is this model's assumption, not a forecast: Ofgem's cap moves from ${
+      CAP_REFERENCE.importRateP
+    }p for ${CAP_REFERENCE.period} to ${
+      CAP_REFERENCE.nextImportRateP
+    }p for ${
+      CAP_REFERENCE.nextPeriod
+    }, so prices plainly move by more than the model allows for. Array output falls ${(
+      ENERGY.panelDegradationPerYear * 100
+    ).toFixed(1)}% a year, NREL's median, and one inverter is replaced at year ${
+      ENERGY.inverterReplacementYear
+    } for ${gbp.format(ENERGY.inverterReplacementFloor)} plus ${gbp.format(
+      ENERGY.inverterReplacementPerKwp,
+    )} per kWp, inside the £500 to £1,500 a domestic replacement is quoted at.`,
   },
   {
     label: "Electric car",
@@ -273,7 +358,7 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
     label: "Grants and VAT",
     text: `No grant pays for storage, and none pays for solar PV on its own: the schemes cover heat pumps, insulation and, for some low-income homes, panels. The Warm Homes Loan Scheme lends up to ${gbp.format(
       LOAN_CAP,
-    )} for a battery, which spreads the cost without changing payback. The one real adjustment is VAT: an installed battery or array is 0% to ${ENERGY.vatReliefEnds}, then ${Math.round(
+    )} for a battery at 0% with some lenders, where the total repaid equals the amount borrowed, so it spreads the cost without changing payback. The one real adjustment is VAT: an installed battery or array is 0% to ${ENERGY.vatReliefEnds}, then ${Math.round(
       ENERGY.vatAfterRelief * 100,
     )}%, which all three tools apply when you set the install date after the relief.`,
   },
@@ -289,4 +374,8 @@ export const SIMULATOR_SOURCES: EvidenceSource[] = [
   VAT_NOTICE,
   LOAN_FACTSHEET,
   DESNZ_FACTORS,
+  IFS_PRICES,
+  NREL_DEGRADATION,
+  EST_SOLAR,
+  INVERTER_COST,
 ];

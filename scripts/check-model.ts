@@ -15,10 +15,13 @@ import {
   batteryCost,
   batteryPaybackWithReplacement,
   batteryPaybackYears,
+  inverterReplacementCost,
   modelSystem,
+  paybackYears,
   pitchFactor,
   simulateYear,
   systemCost,
+  zeroRateLoan,
 } from "../lib/energy";
 
 let failures = 0;
@@ -74,7 +77,7 @@ console.log(`  imported         ${kwh(model.year.importKwh)}`);
 console.log(`  bill             ${money(model.year.bill)} from ${money(model.year.baselineBill)}`);
 console.log(`  saving           ${money(result.annualSaving)}`);
 console.log(`  cost             ${money(result.systemCost)}`);
-console.log(`  payback          ${result.paybackYears.toFixed(2)} years\n`);
+console.log(`  payback          ${result.paybackYears} years (${result.simplePaybackYears.toFixed(2)} flat)\n`);
 
 // 1. Generation is calibrated to the stated specific yield.
 check(
@@ -157,11 +160,88 @@ check(
   `${kwh(model.year.loadKwh)} against ${kwh(input.annualUsage)}`,
 );
 
-// 7. Payback is cost divided by the saving, and the ROI is its reciprocal.
+// 7. Two paybacks, and they must not be confused. The flat-price answer is cost
+// over the saving; the published one allows prices to rise and output to fall,
+// and pays for one inverter, so it is shorter than the flat answer.
 check(
-  "payback = cost / annual saving",
-  close(result.paybackYears, result.systemCost / result.annualSaving, 0.001),
-  `${result.paybackYears.toFixed(3)} years`,
+  "flat-price payback is net cost / annual saving",
+  close(result.simplePaybackYears, result.netCost / result.annualSaving, 0.001),
+  `${result.simplePaybackYears.toFixed(2)} years for ${money(result.netCost)} over ${money(
+    result.annualSaving,
+  )}`,
+);
+check(
+  "the published payback allows for rising prices and declining output",
+  Number.isFinite(result.paybackYears) && result.paybackYears < result.simplePaybackYears,
+  `${result.paybackYears} years against ${result.simplePaybackYears.toFixed(1)} flat`,
+);
+
+// 7a. The worked example the payback rule is easiest to check on: £24,000 and
+// £2,000 a year is exactly 12 years before anything changes.
+check(
+  "£24,000 over £2,000 a year is 12 years flat",
+  paybackYears(24000, 2000, { rise: 0, decay: 0 }) === 12,
+  `${paybackYears(24000, 2000, { rise: 0, decay: 0 })} years`,
+);
+const exampleModelled = paybackYears(24000, 2000);
+check(
+  "rising prices bring that system inside 12 years",
+  exampleModelled < 12,
+  `${exampleModelled} years at ${Math.round(ENERGY.energyPriceRise * 100)}% a year`,
+);
+check(
+  "panel decline alone pushes it out",
+  paybackYears(24000, 2000, { rise: 0 }) > 12,
+  `${paybackYears(24000, 2000, { rise: 0 })} years at ${(ENERGY.panelDegradationPerYear * 100).toFixed(
+    1,
+  )}% a year`,
+);
+check(
+  "an inverter in year 12 adds its cost to what has to be repaid",
+  paybackYears(24000, 2000, {
+    rise: 0,
+    decay: 0,
+    extraCosts: [{ year: 12, amount: 800 }],
+  }) === 13,
+  `${paybackYears(24000, 2000, { rise: 0, decay: 0, extraCosts: [{ year: 12, amount: 800 }] })} years`,
+);
+check(
+  "a payback not reached inside the horizon is never",
+  paybackYears(24000, 2000, { rise: 0, maxYears: 5 }) === Infinity,
+  `${paybackYears(24000, 2000, { rise: 0, maxYears: 5 })} inside 5 years`,
+);
+
+// 7b. A grant comes off the capital, and the inverter price scales with the array.
+const granted = modelSystem({
+  kwp: result.kwp,
+  batteryKwh: input.batteryKwh,
+  annualUsageKwh: input.annualUsage,
+  azimuth: input.azimuth,
+  pitch: input.pitch,
+  grantGbp: 1000,
+});
+check(
+  "a grant is netted off the capital",
+  granted.netCost === model.netCost - 1000 && granted.paybackYears <= model.paybackYears,
+  `${money(granted.netCost)} against ${money(model.netCost)}, ${granted.paybackYears} years against ${model.paybackYears}`,
+);
+check(
+  "the inverter replacement scales with the array",
+  inverterReplacementCost(4) === 800 && inverterReplacementCost(10) === 2000,
+  `${money(inverterReplacementCost(4))} at 4 kWp, ${money(inverterReplacementCost(10))} at 10 kWp`,
+);
+
+// 7c. A 0% loan spreads the capital and adds nothing to it, so payback cannot move.
+const loan = zeroRateLoan(9000, 60);
+check(
+  "a 0% loan repays exactly what was borrowed",
+  loan.total === 9000 && loan.interest === 0 && close(loan.monthly, 150, 0.001),
+  `${money(loan.total)} in total at ${money(loan.monthly)} a month`,
+);
+check(
+  "the calculator's loan is capped by the scheme",
+  result.loan.amount <= result.loanCap && result.loan.total === result.loan.amount,
+  `${money(result.loan.amount)} against a ${money(result.loanCap)} cap`,
 );
 
 // 8. Carbon is generation times the stated factor.
@@ -292,7 +372,7 @@ const unitCapital = batteryCost(2);
 const hopelessGain = unitCapital * fade * 0.8;
 check(
   "faded savings below the capital never repay",
-  batteryPaybackYears(unitCapital, hopelessGain) === Infinity,
+  batteryPaybackYears(unitCapital, hopelessGain, { rise: 0 }) === Infinity,
   `${money(hopelessGain)} a year against ${money(unitCapital)}, ceiling ${money(
     hopelessGain / fade,
   )}`,
@@ -303,26 +383,32 @@ const reachableGain = unitCapital * fade * 2;
 const simpleYears = unitCapital / reachableGain;
 check(
   "zero fade is the simple division",
-  close(batteryPaybackYears(unitCapital, reachableGain, { fade: 0 }), simpleYears, 0.001),
+  close(batteryPaybackYears(unitCapital, reachableGain, { fade: 0, rise: 0 }), simpleYears, 0.001),
   `${simpleYears.toFixed(1)} years`,
 );
 
-const fadedYears = batteryPaybackYears(unitCapital, reachableGain);
+const fadedYears = batteryPaybackYears(unitCapital, reachableGain, { rise: 0 });
 check(
   "fade lengthens the payback",
   fadedYears > simpleYears,
   `${fadedYears.toFixed(1)} years against ${simpleYears.toFixed(1)} without fade`,
+);
+const risingYears = batteryPaybackYears(unitCapital, reachableGain);
+check(
+  "a price rise shortens the payback",
+  risingYears < fadedYears,
+  `${risingYears.toFixed(1)} years against ${fadedYears.toFixed(1)} at flat prices`,
 );
 
 // A payback that would need longer than the pack's life is never delivered by the
 // pack that was bought, so the table reports it as never rather than as a figure
 // no pack can reach.
 const slowGain = unitCapital * fade * 1.6;
-const slowUncapped = batteryPaybackYears(unitCapital, slowGain);
+const slowUncapped = batteryPaybackYears(unitCapital, slowGain, { rise: 0 });
 check(
   "a payback beyond the pack's life is never",
   Number.isFinite(slowUncapped) &&
-    batteryPaybackYears(unitCapital, slowGain, { maxYears: batteryLife }) === Infinity,
+    batteryPaybackYears(unitCapital, slowGain, { rise: 0, maxYears: batteryLife }) === Infinity,
   `${slowUncapped.toFixed(1)} years uncapped, never against a ${batteryLife}-year life`,
 );
 
@@ -376,12 +462,14 @@ check(
 );
 
 // 15. A second pack, bought at the pack's life and priced the same, is modelled.
-// Because the replacement resets the fade, each pack earns the same, so two packs
-// repay a life after one does and cannot rescue a size that one pack misses.
+// Because the replacement resets the fade, and the saving rises with prices, the
+// pair repays sooner than the first pack plus a whole life - but only if one
+// pack could repay at all, which is what the verdict above reports.
 check(
-  "a second pack repays a life after the first",
+  "a second pack repays inside a life after the first",
   Number.isFinite(cheapWindow.double) &&
-    Math.abs(cheapWindow.double - (cheapWindow.single + batteryLife)) <= 1,
+    cheapWindow.double > cheapWindow.single &&
+    cheapWindow.double < cheapWindow.single + batteryLife,
   `${cheapWindow.double} years for two packs against ${cheapWindow.single.toFixed(1)} for one`,
 );
 

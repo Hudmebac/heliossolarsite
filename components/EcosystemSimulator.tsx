@@ -20,10 +20,10 @@ import {
   batteryPaybackWithReplacement,
   batteryPaybackYears,
   batterySweep,
+  modelSystem,
   recommendedBattery,
   simulateAverageDay,
   simulateYear,
-  systemCost,
   usageWhenSwitchingHeating,
   type MonthId,
   type TariffId,
@@ -314,16 +314,17 @@ export default function EcosystemSimulator() {
           loanAmount,
         )} of the ${gbp.format(batteryCost)}: modelled over ${loanMonths / 12} years at 0%, about ${gbp.format(
           Math.round(loanAmount / loanMonths),
-        )} a month, which spreads the cost without changing the payback.`
+        )} a month and ${gbp.format(loanAmount)} in total. At zero interest the total repaid is the amount
+        borrowed, so the loan changes when you pay, not the payback.`
       : "";
 
   const tariff = TARIFFS.find((candidate) => candidate.id === tariffId) ?? TARIFFS[0];
   const dropPct = Math.min(100, Math.round(year.dropPct));
-  const hardware = systemCost({ kwp, batteryKwh, vatRate });
-  // Divide by the rounded saving, which is the figure printed, so this payback
-  // reads the same as the one on the calculator and the roof designer.
-  const roundedSaving = Math.round(year.savings);
-  const systemPayback = roundedSaving > 0 ? hardware.total / roundedSaving : 0;
+  // The same entry point the calculator and the roof designer use, so this
+  // payback counts the same price rise, panel decline and inverter replacement.
+  const hardware = modelSystem({ ...input, vatRate });
+  const systemPayback = hardware.paybackYears;
+  const simpleSystemPayback = hardware.simplePaybackYears;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -447,12 +448,21 @@ export default function EcosystemSimulator() {
           </p>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-helios-slate/85">
             The array and battery cost about{" "}
-            <strong className="text-helios-slate">{gbp.format(hardware.total)}</strong>
+            <strong className="text-helios-slate">{gbp.format(hardware.cost.total)}</strong>
             {postRelief ? " including 5% VAT" : ""} at the shared assumptions, so that saving repays them
             in about{" "}
             <strong className="text-helios-slate">
-              {systemPayback > 0 ? `${systemPayback.toFixed(1)} years` : "never, at this saving"}
+              {Number.isFinite(systemPayback) && systemPayback > 0
+                ? `${systemPayback} years`
+                : `never inside the ${ENERGY.lifetimeYears} years the array is modelled for`}
             </strong>
+            . That counts electricity rising {Math.round(ENERGY.energyPriceRise * 100)}% a year, panels
+            easing {(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a year, and a replacement inverter
+            at year {ENERGY.inverterReplacementYear} for {gbp.format(hardware.inverterReplacement)}. With
+            prices flat it is{" "}
+            {Number.isFinite(simpleSystemPayback)
+              ? `${simpleSystemPayback.toFixed(1)} years`
+              : "never"}
             .
             {evOn
               ? " EV charging moves the saving without adding to that cost, so treat this as the best case."
@@ -468,8 +478,9 @@ export default function EcosystemSimulator() {
           )}
           <p className="mt-3 max-w-xl text-xs leading-relaxed text-helios-slate/60">
             Modelled from your inputs, not a quote. The array is modelled at {azimuth}°{" "}
-            {bearingLabel(azimuth)} facing and {pitch}° pitch, with standing charges included and no
-            shading, roof constraints or price changes.
+            {bearingLabel(azimuth)} facing and {pitch}° pitch, with standing charges included, no
+            shading or roof constraints, and the price rise and panel decline applied to the payback
+            rather than to the bill shown above.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
@@ -589,8 +600,9 @@ export default function EcosystemSimulator() {
             {postRelief
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
-            . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age,
-            and a payback figure is the year the faded savings have covered the cost.{" "}
+            . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age
+            and rises {Math.round(ENERGY.energyPriceRise * 100)}% a year with prices, and a payback
+            figure is the year the two have covered the cost.{" "}
             {bestTwoPack ? (
               <>
                 Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
@@ -656,8 +668,17 @@ export default function EcosystemSimulator() {
               with {ENERGY.batteryLifetimeYears} years, and the verdict above judges payback over the
               shorter of that and the array's {ENERGY.lifetimeYears}. Capacity fades{" "}
               {Math.round(ENERGY.batteryFadePerYear * 100)}% a year, so each year's saving is counted at
-              the faded capacity. A second pack at that point is priced at the same rate and assumed to
-              start back at full capacity.
+              the faded capacity and at that year's prices. A second pack at that point is priced at the
+              same rate and assumed to start back at full capacity.
+            </li>
+            <li>
+              Payback: the capital after any grant, divided into each year's saving, which grows{" "}
+              {Math.round(ENERGY.energyPriceRise * 100)}% a year with real electricity prices and shrinks{" "}
+              {(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a year as the panels age. A replacement
+              inverter is added at year {ENERGY.inverterReplacementYear}, priced at{" "}
+              {gbp.format(ENERGY.inverterReplacementPerKwp)} per kWp with a floor of{" "}
+              {gbp.format(ENERGY.inverterReplacementFloor)}. A payback not reached by year{" "}
+              {ENERGY.lifetimeYears} reads as never rather than as a longer number.
             </li>
             <li>
               EV: {ENERGY.evKwhPerMile} kWh per mile, charged at {ENERGY.evChargeRateKw} kW inside the
@@ -669,9 +690,10 @@ export default function EcosystemSimulator() {
             </li>
             <li>
               Standing charge of {gbp.format(ENERGY.standingChargePerYear)} a year is included on both
-              sides. No grant is included. VAT is 0% while the relief runs to {ENERGY.vatReliefEnds}, and
-              the {Math.round(ENERGY.vatAfterRelief * 100)}% that follows is applied only when you set
-              the install date after it.
+              sides. No grant is included: none of the schemes pays for solar or storage on its own. VAT
+              is 0% while the relief runs to {ENERGY.vatReliefEnds}, and the{" "}
+              {Math.round(ENERGY.vatAfterRelief * 100)}% that follows is applied only when you set the
+              install date after it.
             </li>
           </ul>
         </details>

@@ -1144,7 +1144,9 @@ export default function RoofDesigner() {
                 Payback
               </dt>
               <dd className="mt-1 font-serif text-2xl">
-                {estimate.paybackYears > 0 ? `${estimate.paybackYears.toFixed(1)} yrs` : "-"}
+                {Number.isFinite(estimate.paybackYears) && estimate.paybackYears > 0
+                  ? `${estimate.paybackYears.toFixed(1)} yrs`
+                  : "never"}
               </dd>
             </div>
           </dl>

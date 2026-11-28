@@ -5,7 +5,7 @@
 // they were read, in the sources list on the page. Nothing here is a quote.
 
 import { PANEL_SIZE, type PanelWattage, type RoofTypeId } from "./roof-design";
-import { ENERGY, modelSystem, roundKwh, systemCost } from "./energy";
+import { ENERGY, modelSystem, roundKwh, systemCost, zeroRateLoan } from "./energy";
 
 // Only the figures this page prints as its own assumptions live here. The
 // energy model itself - yield, tariffs, battery and system costs - is shared
@@ -50,10 +50,20 @@ export type CalculatorResult = {
   batteryCost: number;
   inverterExtra: number;
   systemCost: number;
+  // The capital left to repay after any grant and the VAT in systemCost.
+  netCost: number;
   // What the 5% adds over the VAT-free price, whichever basis is shown.
   vatSaving: number;
   vatRate: number;
+  // Net cost over the first-year saving, with prices held flat.
+  simplePaybackYears: number;
+  // The published figure: prices rising, output easing, one inverter replaced.
   paybackYears: number;
+  inverterReplacement: number;
+  // The 0% loan the Warm Homes Loan Scheme can offer against this system.
+  loan: { amount: number; monthly: number; total: number; interest: number; months: number };
+  // The scheme's cap, so the page can print what it lends against.
+  loanCap: number;
   roiPct: number;
   carbonPerYearKg: number;
   carbonLifetimeTonnes: number;
@@ -96,6 +106,11 @@ export function calculate(input: CalculatorInput): CalculatorResult {
   // The rest of the saving is import avoided, after any battery losses.
   const importSaving = Math.max(0, annualSaving - exportIncome);
 
+  // The one scheme that can pay towards this kit lends rather than grants, at 0%
+  // with some lenders. At zero interest the total repaid is the amount borrowed.
+  const loanCap = GRANTS.find((grant) => grant.kind === "loan")?.capGbp ?? 0;
+  const loan = zeroRateLoan(Math.min(model.netCost, loanCap), 60);
+
   return {
     kwp,
     panelAreaM2,
@@ -111,9 +126,14 @@ export function calculate(input: CalculatorInput): CalculatorResult {
     batteryCost: model.cost.batteryCost,
     inverterExtra: model.cost.inverterExtra,
     systemCost: model.cost.total,
+    netCost: model.netCost,
     vatSaving: Math.round(vatFreeCost * ENERGY.vatAfterRelief),
     vatRate: input.vatRate ?? 0,
+    simplePaybackYears: model.simplePaybackYears,
     paybackYears: model.paybackYears,
+    inverterReplacement: model.inverterReplacement,
+    loan: { amount: Math.min(model.netCost, loanCap), ...loan },
+    loanCap,
     roiPct: model.returnPct,
     carbonPerYearKg: Math.round(annualKwh * ENERGY.carbonFactor),
     carbonLifetimeTonnes: (annualKwh * ENERGY.carbonFactor * ENERGY.lifetimeYears) / 1000,

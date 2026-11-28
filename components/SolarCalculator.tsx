@@ -547,7 +547,9 @@ export default function SolarCalculator() {
                 Payback
               </dt>
               <dd className="mt-1 font-serif text-2xl">
-                {result.paybackYears > 0 ? `${result.paybackYears.toFixed(1)} yrs` : "-"}
+                {Number.isFinite(result.paybackYears) && result.paybackYears > 0
+                  ? `${result.paybackYears.toFixed(1)} yrs`
+                  : "never"}
               </dd>
             </div>
             <div className="bg-helios-surface p-4">
@@ -610,6 +612,30 @@ export default function SolarCalculator() {
             {result.inverterExtra > 0 ? `, ${gbp.format(result.inverterExtra)} for the oversized inverter` : ""}
             . No grant reduces this figure: none of the schemes listed pays for solar panels. The roof
             designer and the simulator price the same kit from the same assumptions.
+          </div>
+
+          <div className="border-t border-helios-dark/10 px-4 py-3 text-xs leading-relaxed text-helios-dark/60 sm:px-5">
+            <p>
+              Payback is{" "}
+              {Number.isFinite(result.paybackYears)
+                ? `${result.paybackYears.toFixed(1)} years`
+                : `not inside the ${RATES.lifetimeYears} years the array is modelled for`}
+              . It counts electricity rising {Math.round(ENERGY.energyPriceRise * 100)}% a year above
+              general inflation, panels easing {(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a
+              year, and a replacement inverter at year {ENERGY.inverterReplacementYear} for{" "}
+              {gbp.format(result.inverterReplacement)}. With prices flat it is{" "}
+              {Number.isFinite(result.simplePaybackYears)
+                ? `${result.simplePaybackYears.toFixed(1)} years`
+                : "never"}
+              : {gbp.format(result.netCost)} over {gbp.format(result.annualSaving)} a year.
+            </p>
+            <p className="mt-2">
+              If you borrow, the Warm Homes Loan Scheme lends up to {gbp.format(result.loanCap)} at 0%
+              with some lenders. On this system that is {gbp.format(result.loan.amount)} over{" "}
+              {result.loan.months / 12} years, about {gbp.format(Math.round(result.loan.monthly))} a month
+              and {gbp.format(result.loan.total)} in total. At zero interest it changes when you pay, not
+              how much, so the payback above still stands.
+            </p>
           </div>
         </div>
 
@@ -685,7 +711,9 @@ export default function SolarCalculator() {
           <div className="text-right">
             <dt className="text-[9px] uppercase tracking-wider text-helios-dark/60">Payback</dt>
             <dd className="font-serif text-[15px] leading-tight">
-              {result.paybackYears > 0 ? `${result.paybackYears.toFixed(1)} yrs` : "-"}
+              {Number.isFinite(result.paybackYears) && result.paybackYears > 0
+                ? `${result.paybackYears.toFixed(1)} yrs`
+                : "never"}
             </dd>
           </div>
         </dl>
