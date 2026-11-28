@@ -82,7 +82,7 @@ export default function SupportPage() {
               <ExternalLink href={STRIPE_MICRO}>Buy Helios a Coffee</ExternalLink>
             </div>
             <p className="mt-3 text-xs text-helios-dark/60">
-              One-off payment through Stripe. Any amount.
+              One-off payment of £5 through Stripe.
             </p>
           </article>
 
@@ -99,7 +99,7 @@ export default function SupportPage() {
               </ExternalLink>
             </div>
             <p className="mt-3 text-xs text-helios-dark/60">
-              One-off payment through Stripe. Not a subscription.
+              One-off payment through Stripe, amount of your choice. Not a subscription.
             </p>
           </article>
         </div>
