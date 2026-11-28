@@ -1,32 +1,25 @@
-// Builds the icon set from one drawing: a rising sun over the array.
+// Builds the icon set from one drawing: a sun rising over the array.
 //
 //   public/favicon.ico   16, 32 and 48 px entries for browser tabs
 //   app/icon.svg         vector version, used where ico is ignored
 //   app/apple-icon.png   180 px, square, no rounding (iOS masks it itself)
+//
+// The tab is the hard case. A full mark with rays, array rows and a gradient
+// turns into an orange smudge at 16 px, so the drawing below keeps two shapes
+// only: the dome of the sun and the horizon it clears. Both are solid brand
+// gold on the ink, with a gap that survives one pixel of anti-aliasing.
 //
 // Run with: node scripts/make-favicon.mjs
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
+const GOLD = "#D4AF37";
+
 const drawing = ({ rounded }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" ${rounded ? 'rx="13"' : ""} fill="#0A0A0A"/>
-  <defs>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FF8A2B"/>
-      <stop offset="1" stop-color="#F05A00"/>
-    </linearGradient>
-  </defs>
-  <g stroke="#F05A00" stroke-width="4.5" stroke-linecap="round">
-    <path d="M32 6v7"/>
-    <path d="M47.5 10.5 43 15"/>
-    <path d="M16.5 10.5 21 15"/>
-    <path d="M57 25l-6 2.5"/>
-    <path d="M7 25l6 2.5"/>
-  </g>
-  <path d="M11 44a21 21 0 0 1 42 0z" fill="url(#sun)"/>
-  <path d="M9 52h46" stroke="#F05A00" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M16 59h32" stroke="#F05A00" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M10 43a22 22 0 0 1 44 0z" fill="${GOLD}"/>
+  <rect x="6" y="49" width="52" height="6" rx="1" fill="${GOLD}"/>
 </svg>`;
 
 const rounded = Buffer.from(drawing({ rounded: true }));
