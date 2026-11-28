@@ -26,6 +26,7 @@ import {
   type TariffId,
 } from "@/lib/energy";
 import { GRANTS } from "@/lib/solar-calculator";
+import InstallDateBasis from "./InstallDateBasis";
 
 const gbp = new Intl.NumberFormat("en-GB", {
   style: "currency",
@@ -264,6 +265,19 @@ export default function EcosystemSimulator() {
   const batteryGain = selected && withoutBattery ? selected.savings - withoutBattery.savings : 0;
   const batteryPayback = batteryGain > 0 ? batteryCost / batteryGain : 0;
 
+  // The badge marks the cheapest annual bill, not a recommendation, so the same
+  // payback calculation prices every row and the sentence above reports it.
+  const paybackFor = (option: { kwh: number; savings: number }) => {
+    const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
+    return option.kwh > 0 && gain > 0 ? batteryCapital(option.kwh) / gain : 0;
+  };
+  const recommendedPayback = paybackFor(recommended);
+  const batteryPaybacks = sweepWithCurrent
+    .filter((option) => option.kwh > 0)
+    .map(paybackFor)
+    .filter((years) => years > 0);
+  const cheapestPayback = batteryPaybacks.length > 0 ? Math.min(...batteryPaybacks) : 0;
+
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
   // 0%, which is the best case the scheme page allows.
@@ -457,27 +471,26 @@ export default function EcosystemSimulator() {
             {recommended.kwh > 0 ? (
               <>
                 At {kwp.toFixed(1)} kWp and{" "}
-                {number.format(annualUsageKwh + (evOn ? evKwhPerDay * 365 : 0))} kWh a year, the model finds
-                the best annual saving at {recommended.kwh} kWh of storage, or {gbp.format(recommended.savings)}{" "}
-                a year. Larger cells move the bill almost nothing and add capital cost.
+                {number.format(annualUsageKwh + (evOn ? evKwhPerDay * 365 : 0))} kWh a year, the annual
+                bill bottoms out at {recommended.kwh} kWh of storage, where the saving peaks at{" "}
+                {gbp.format(recommended.savings)} a year. That is the lowest bill, not a recommendation:
+                the cell costs {gbp.format(batteryCapital(recommended.kwh))} and takes{" "}
+                {recommendedPayback > 0
+                  ? `about ${recommendedPayback.toFixed(0)} years`
+                  : "longer than the model runs"}{" "}
+                to repay on savings alone.
+                {cheapestPayback > ENERGY.lifetimeYears
+                  ? ` No size here repays itself inside the ${ENERGY.lifetimeYears} years the model credits the system with.`
+                  : ""}
               </>
             ) : (
               <>At this usage, storage does not change the annual figure enough to matter. The array alone does the work.</>
             )}
           </p>
 
-          <label className="mt-4 flex items-start gap-2 border-t border-helios-dark/10 pt-3 text-xs leading-relaxed text-helios-dark/70">
-            <input
-              type="checkbox"
-              checked={postRelief}
-              onChange={(event) => setPostRelief(event.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-helios-dark"
-            />
-            <span>
-              Installing from 1 April 2027, when the 0% VAT relief ends. Adds{" "}
-              {Math.round(ENERGY.vatAfterRelief * 100)}% to every capital figure here.
-            </span>
-          </label>
+          <div className="mt-4 border-t border-helios-dark/10 pt-3">
+            <InstallDateBasis checked={postRelief} onChange={setPostRelief} />
+          </div>
 
           <table className="mt-4 w-full border-collapse text-xs">
             <caption className="sr-only">Annual saving by battery size</caption>
@@ -493,15 +506,14 @@ export default function EcosystemSimulator() {
             <tbody>
               {sweepWithCurrent.map((option) => {
                 const cost = batteryCapital(option.kwh);
-                const gain = withoutBattery ? option.savings - withoutBattery.savings : 0;
-                const payback = option.kwh > 0 && gain > 0 ? cost / gain : 0;
+                const payback = paybackFor(option);
                 return (
                   <tr key={option.kwh} className={option.kwh === batteryKwh ? "bg-helios-gold/10" : ""}>
                     <th scope="row" className="border-b border-helios-dark/5 py-2 text-left font-medium">
                       {option.kwh === 0 ? "None" : `${option.kwh} kWh`}
                       {option.kwh === recommended.kwh && option.kwh > 0 ? (
                         <span className="ml-2 rounded-full bg-helios-gold/25 px-2 py-0.5 text-[10px] uppercase tracking-wider">
-                          Best
+                          Most saving
                         </span>
                       ) : null}
                     </th>

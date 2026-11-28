@@ -26,6 +26,8 @@ import {
   type PanelWattage,
   type RoofTypeId,
 } from "@/lib/roof-design";
+import { ENERGY } from "@/lib/energy";
+import InstallDateBasis from "./InstallDateBasis";
 import { geocode } from "@/lib/geocode";
 import { findFootprints, findFootprintsInBounds, inferRoofType, type Footprint } from "@/lib/roofs";
 import type { MapBounds } from "./RoofMap";
@@ -194,7 +196,15 @@ export default function RoofDesigner() {
             ? fitted
             : Math.min(countOverride, fitted);
   const panels = !paintMode && layout ? layout.panels.slice(0, count) : [];
-  const estimate = estimateSystem({ count, wattage, azimuth, pitch });
+  // The same install-date basis as the calculator and the simulator.
+  const [postRelief, setPostRelief] = useState(false);
+  const estimate = estimateSystem({
+    count,
+    wattage,
+    azimuth,
+    pitch,
+    vatRate: postRelief ? ENERGY.vatAfterRelief : 0,
+  });
   const moduleSize = PANEL_SIZE[wattage];
 
   // Every direction, priced by the same model, so "best light" is computed
@@ -1139,6 +1149,10 @@ export default function RoofDesigner() {
             </div>
           </dl>
   
+          <div className="px-1 pb-1 pt-3">
+            <InstallDateBasis checked={postRelief} onChange={setPostRelief} />
+          </div>
+
           <p role="status" aria-live="polite" className="sr-only">
             {`${count} panels, ${estimate.kwp.toFixed(2)} kilowatt peak, ${number.format(
               estimate.annualKwh,
@@ -1169,7 +1183,10 @@ export default function RoofDesigner() {
               )}
               <li>
                 Cost: {gbp.format(ASSUMPTIONS.costPerKwp)} per kWp installed, with a{" "}
-                {gbp.format(ASSUMPTIONS.minimumCost)} floor. No grant or VAT treatment applied.
+                {gbp.format(ASSUMPTIONS.minimumCost)} floor, before any grant. VAT is 0% while the
+                relief runs to {ENERGY.vatReliefEnds}, and the{" "}
+                {Math.round(ENERGY.vatAfterRelief * 100)}% after it is applied when you set the install
+                date from {ENERGY.vatRateFrom}.
               </li>
               <li>
                 Savings: a half-hourly year modelled at {number.format(ASSUMPTIONS.defaultUsage)} kWh of

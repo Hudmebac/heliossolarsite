@@ -9,6 +9,7 @@ import {
   type PanelWattage,
   type RoofTypeId,
 } from "@/lib/roof-design";
+import InstallDateBasis from "./InstallDateBasis";
 import RoofTypeDiagram from "./RoofTypeDiagram";
 import UsageEntry from "./UsageEntry";
 import { RATES, assessGrants, calculate } from "@/lib/solar-calculator";
@@ -70,6 +71,9 @@ export default function SolarCalculator() {
   const [heating, setHeating] = useState<Heating>("mains-gas");
   const [lowIncome, setLowIncome] = useState(false);
   const [heatPump, setHeatPump] = useState(false);
+  // The same install-date basis as the roof designer and the simulator, so one
+  // system prices the same way on all three.
+  const [postRelief, setPostRelief] = useState(false);
 
   const profile = ROOF_PROFILES.find((candidate) => candidate.id === roofType) ?? ROOF_PROFILES[0];
   const kwp = (count * wattage) / 1000;
@@ -95,8 +99,9 @@ export default function SolarCalculator() {
         pitch,
         irradiance,
         annualUsage: usage,
+        vatRate: postRelief ? ENERGY.vatAfterRelief : 0,
       }),
-    [roofType, count, wattage, inverterKwp, batteryKwh, azimuth, pitch, irradiance, usage],
+    [roofType, count, wattage, inverterKwp, batteryKwh, azimuth, pitch, irradiance, usage, postRelief],
   );
 
   const grants = useMemo(
@@ -579,8 +584,10 @@ export default function SolarCalculator() {
               },
               {
                 label: "VAT",
-                value: "0% now",
-                note: `${gbp.format(result.vatSaving)} more from 1 April 2027`,
+                value: postRelief ? "5% included" : "0% now",
+                note: postRelief
+                  ? `${gbp.format(result.vatSaving)} above the VAT-free price`
+                  : `${gbp.format(result.vatSaving)} more from 1 April 2027`,
               },
             ].map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-3 py-3">
@@ -592,6 +599,10 @@ export default function SolarCalculator() {
               </div>
             ))}
           </dl>
+
+          <div className="px-4 pb-2 pt-3 sm:px-5">
+            <InstallDateBasis checked={postRelief} onChange={setPostRelief} />
+          </div>
 
           <div className="border-t border-helios-dark/10 px-4 py-3 text-xs text-helios-dark/60 sm:px-5">
             Cost: {gbp.format(result.panelCost)} for the array

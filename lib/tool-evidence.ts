@@ -143,7 +143,9 @@ export const CALCULATOR_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.minimumCost,
     )} floor, ${gbp.format(ENERGY.batteryCostPerKwh)} per kWh of battery, ${gbp.format(
       ENERGY.inverterSurchargePerKwp,
-    )} per kWp of inverter above the array size. A grant never reduces this figure, because none applies to solar, and the same figures price the roof designer and the simulator. Model assumptions.`,
+    )} per kWp of inverter above the array size. A grant never reduces this figure, because none applies to solar, and the same figures price the roof designer and the simulator. VAT is 0% while the relief runs to ${ENERGY.vatReliefEnds}, then ${Math.round(
+      ENERGY.vatAfterRelief * 100,
+    )}%, which the install-date switch applies. Model assumptions.`,
   },
   {
     label: "Carbon",
@@ -215,7 +217,11 @@ export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
     label: "Cost",
     text: `${gbp.format(ENERGY.costPerKwp)} per kWp installed, with a ${gbp.format(
       ENERGY.minimumCost,
-    )} floor for a small array. No grant or VAT treatment is applied. Model assumption: a real price is a regional market figure, not a published list.`,
+    )} floor for a small array. No grant applies. VAT is 0% while the relief runs to ${
+      ENERGY.vatReliefEnds
+    }, then ${Math.round(
+      ENERGY.vatAfterRelief * 100,
+    )}%, which the install-date switch applies. Model assumption: a real price is a regional market figure, not a published list.`,
   },
   RATES_ASSUMPTION,
   {
@@ -263,7 +269,7 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       LOAN_CAP,
     )} for a battery, which spreads the cost without changing payback. The one real adjustment is VAT: an installed battery or array is 0% to ${ENERGY.vatReliefEnds}, then ${Math.round(
       ENERGY.vatAfterRelief * 100,
-    )}%, and only the second is opt-in here.`,
+    )}%, which all three tools apply when you set the install date after the relief.`,
   },
   {
     label: "Carbon",

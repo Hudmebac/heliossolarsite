@@ -589,6 +589,8 @@ export function estimateSystem(input: {
   wattage: PanelWattage;
   azimuth: number;
   pitch: number;
+  // The install-date VAT basis, shared with the calculator and the simulator.
+  vatRate?: number;
 }): SystemEstimate {
   const kwp = (input.count * input.wattage) / 1000;
   if (kwp <= 0) {
@@ -597,7 +599,12 @@ export function estimateSystem(input: {
 
   // The same half-hourly model as the calculator and the simulator, at the
   // shared defaults: 3,500 kWh of use, no battery, standard tariff.
-  const model = modelSystem({ kwp, azimuth: input.azimuth, pitch: input.pitch });
+  const model = modelSystem({
+    kwp,
+    azimuth: input.azimuth,
+    pitch: input.pitch,
+    vatRate: input.vatRate,
+  });
 
   return {
     kwp,

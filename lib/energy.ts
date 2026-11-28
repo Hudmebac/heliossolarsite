@@ -42,6 +42,7 @@ export const ENERGY = {
   // HMRC VAT Notice 708/6 section 2.19: an installed battery is zero-rated to
   // this date, then reverts to the 5% reduced rate.
   vatReliefEnds: "31 March 2027",
+  vatRateFrom: "1 April 2027",
 } as const;
 
 // The public reference points the model's own rates are set against. Held here,
@@ -632,6 +633,9 @@ export function modelSystem(input: {
   azimuth?: number;
   pitch?: number;
   irradiance?: number;
+  // Zero is the relief that runs to 31 March 2027; pass ENERGY.vatAfterRelief
+  // for work installed from 1 April 2027. Every tool passes the same basis.
+  vatRate?: number;
 }): SystemModel {
   const year = simulateYear({
     kwp: input.kwp,

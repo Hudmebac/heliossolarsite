@@ -5,7 +5,7 @@
 // they were read, in the sources list on the page. Nothing here is a quote.
 
 import { PANEL_SIZE, type PanelWattage, type RoofTypeId } from "./roof-design";
-import { ENERGY, modelSystem, roundKwh } from "./energy";
+import { ENERGY, modelSystem, roundKwh, systemCost } from "./energy";
 
 // Only the figures this page prints as its own assumptions live here. The
 // energy model itself - yield, tariffs, battery and system costs - is shared
@@ -31,6 +31,8 @@ export type CalculatorInput = {
   pitch: number;
   irradiance: number;
   annualUsage: number;
+  // 0 while the relief runs, ENERGY.vatAfterRelief for work from 1 April 2027.
+  vatRate?: number;
 };
 
 export type CalculatorResult = {
@@ -48,7 +50,9 @@ export type CalculatorResult = {
   batteryCost: number;
   inverterExtra: number;
   systemCost: number;
+  // What the 5% adds over the VAT-free price, whichever basis is shown.
   vatSaving: number;
+  vatRate: number;
   paybackYears: number;
   roiPct: number;
   carbonPerYearKg: number;
@@ -71,7 +75,15 @@ export function calculate(input: CalculatorInput): CalculatorResult {
     azimuth: input.azimuth,
     pitch: input.pitch,
     irradiance: input.irradiance,
+    vatRate: input.vatRate ?? 0,
   });
+  // The 5% figure is always quoted against the VAT-free price, so it reads the
+  // same whether or not the install-date switch is on.
+  const vatFreeCost = systemCost({
+    kwp,
+    batteryKwh: input.batteryKwh,
+    inverterKwp: Math.max(input.inverterKwp, kwp),
+  }).total;
 
   const generation = model.year.generationKwh;
   const annualKwh = roundKwh(generation);
@@ -99,7 +111,8 @@ export function calculate(input: CalculatorInput): CalculatorResult {
     batteryCost: model.cost.batteryCost,
     inverterExtra: model.cost.inverterExtra,
     systemCost: model.cost.total,
-    vatSaving: Math.round(model.cost.total * ENERGY.vatAfterRelief),
+    vatSaving: Math.round(vatFreeCost * ENERGY.vatAfterRelief),
+    vatRate: input.vatRate ?? 0,
     paybackYears: model.paybackYears,
     roiPct: model.returnPct,
     carbonPerYearKg: Math.round(annualKwh * ENERGY.carbonFactor),
