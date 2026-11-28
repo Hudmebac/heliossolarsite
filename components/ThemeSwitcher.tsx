@@ -37,9 +37,10 @@ export default function ThemeSwitcher() {
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Read the value the boot script applied, so the tick matches the page, and
-  // follow a change made in another tab. The attribute is the one source of
-  // truth; localStorage is only the copy that survives a reload.
+  // Apply the saved choice on mount and follow a change made in another tab.
+  // localStorage is read first: a failed hydration can restart the client
+  // render and drop the attribute the boot script applied, so the attribute
+  // alone is not a reliable record of the choice.
   useEffect(() => {
     function apply(next: string | null) {
       if (next && (THEME_IDS as readonly string[]).includes(next)) {
@@ -47,7 +48,13 @@ export default function ThemeSwitcher() {
         setTheme(next as ThemeId);
       }
     }
-    apply(document.documentElement.getAttribute("data-theme"));
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(THEME_STORAGE_KEY);
+    } catch {
+      // Storage disabled: fall back to whatever the boot script applied.
+    }
+    apply(stored ?? document.documentElement.getAttribute("data-theme"));
     const onStorage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY) apply(event.newValue);
     };
