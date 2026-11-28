@@ -207,6 +207,15 @@ function isInside(point: XY, ring: XY[]): boolean {
   return inside;
 }
 
+// Straight-line distance in metres on the local plane. Good to centimetres at
+// roof scale, and used for the edge lengths shown beside each corner.
+export function distanceMetres(a: LatLng, b: LatLng): number {
+  const meanLat = (((a.lat + b.lat) / 2) * Math.PI) / 180;
+  const dx = (b.lng - a.lng) * 111320 * Math.cos(meanLat);
+  const dy = (b.lat - a.lat) * 110574;
+  return Math.hypot(dx, dy);
+}
+
 export function polygonArea(ring: LatLng[]): number {
   if (ring.length < 3) return 0;
   const origin = centroid(ring);

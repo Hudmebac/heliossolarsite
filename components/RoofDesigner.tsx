@@ -31,6 +31,7 @@ import { findFootprints, findFootprintsInBounds, inferRoofType, type Footprint }
 import type { MapBounds } from "./RoofMap";
 import SizedRoofPanel from "./SizedRoofPanel";
 import KeyboardDraw from "./KeyboardDraw";
+import CornerEditor from "./CornerEditor";
 
 const RoofMap = dynamic(() => import("./RoofMap"), {
   ssr: false,
@@ -357,6 +358,14 @@ export default function RoofDesigner() {
     resetCount();
   }
 
+  // Removing a corner keeps the rest of the outline where it is, so a detected
+  // whole-building footprint can be trimmed to one roof plane.
+  function removePoint(target: Target, index: number) {
+    const setter = target === "roof" ? setRoof : setZone;
+    setter((current) => current.filter((_, i) => i !== index));
+    resetCount();
+  }
+
   function undoPoint() {
     if (editing === "zone") setZone((current) => current.slice(0, -1));
     else if (editing === "roof") setRoof((current) => current.slice(0, -1));
@@ -611,6 +620,7 @@ export default function RoofDesigner() {
               fitBounds={fitBounds}
               onAddPoint={addPoint}
               onMovePoint={movePoint}
+              onRemovePoint={removePoint}
               onPaintPanel={paintPanel}
               onRemovePanel={(index) => {
                 setPainted((current) => current.filter((_, indexToKeep) => indexToKeep !== index));
@@ -843,12 +853,20 @@ export default function RoofDesigner() {
                     ? "Click each corner of the roof. Click the first corner again to finish."
                     : `${editingRing.length} corner${editingRing.length === 1 ? "" : "s"} placed${
                         editingRing.length >= 3 ? ` · ${polygonArea(editingRing).toFixed(1)} m²` : ""
-                      }. Click the first corner again, or press Finish.`
+                      }. Drag a corner to move it, remove one from the list below, or click the map to add another. Press Finish when the outline is the plane you want.`
                   : !zoomedInEnough
                     ? "Search a postcode, then zoom in - detection works on whatever is in view."
                     : "Detection works on the current view. Pick a building, or draw the roof."}
               </p>
             </div>
+
+            {editing && editingRing.length > 0 && (
+              <CornerEditor
+                target={editing}
+                ring={editingRing}
+                onRemove={(index) => removePoint(editing, index)}
+              />
+            )}
 
             {editing && (
               <KeyboardDraw

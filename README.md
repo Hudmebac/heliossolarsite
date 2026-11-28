@@ -34,7 +34,7 @@ Preview builds also run at https://helios-vision-b77tx2-preview.freebuff.site. T
 
 Three ways to describe a roof, all producing the same figures:
 
-1. **From the map.** Search a UK postcode, detect building outlines from OpenStreetMap, pick your building, then draw the usable plane. Corners can be placed with the mouse or, since the keyboard pass, with a crosshair driven by the arrow keys, Shift for a longer step and Enter to drop a corner.
+1. **From the map.** Search a UK postcode, detect building outlines from OpenStreetMap, pick your building, then draw the usable plane. Corners can be placed with the mouse or, since the keyboard pass, with a crosshair driven by the arrow keys, Shift for a longer step and Enter to drop a corner. Every corner can then be dragged, removed on its own from the corner list or with a right-click on the map, undone, or cleared, so a detected whole-footprint outline can be trimmed back to the single plane in use.
 2. **Type the figures.** Set the panel count, direction and pitch directly when there is no usable map.
 3. **Size a roof.** Enter the plane in metres, for example 10 m along the wall by 4 m up the slope, choose the facing and pitch, and the designer lays the modules out and draws the result to scale: roof outline, 40 cm edge margin, panel grid, dimensions and a compass arrow showing the facing. It also tells you when the other panel orientation fits more.
 

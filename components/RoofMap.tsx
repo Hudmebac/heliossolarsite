@@ -25,6 +25,7 @@ type Props = {
   fitBounds: { ring: LatLng[]; nonce: number } | null;
   onAddPoint: (target: Target, point: LatLng) => void;
   onMovePoint: (target: Target, index: number, point: LatLng) => void;
+  onRemovePoint: (target: Target, index: number) => void;
   onPaintPanel: (point: LatLng) => void;
   onRemovePanel: (index: number) => void;
   onFinishDraw: () => void;
@@ -93,6 +94,7 @@ export default function RoofMap({
   fitBounds,
   onAddPoint,
   onMovePoint,
+  onRemovePoint,
   onPaintPanel,
   onRemovePanel,
   onFinishDraw,
@@ -131,6 +133,7 @@ export default function RoofMap({
   const handlers = useRef({
     onAddPoint,
     onMovePoint,
+    onRemovePoint,
     onPaintPanel,
     onRemovePanel,
     onFinishDraw,
@@ -141,6 +144,7 @@ export default function RoofMap({
     handlers.current = {
       onAddPoint,
       onMovePoint,
+      onRemovePoint,
       onPaintPanel,
       onRemovePanel,
       onFinishDraw,
@@ -323,7 +327,7 @@ export default function RoofMap({
         icon: handle,
         draggable: true,
         keyboard: true,
-        title: `Roof corner ${index + 1}`,
+        title: `Roof corner ${index + 1}. Drag to move, right-click to remove.`,
         alt: `Roof corner ${index + 1}`,
         zIndexOffset: 900,
       });
@@ -331,6 +335,7 @@ export default function RoofMap({
         const moved = marker.getLatLng();
         handlers.current.onMovePoint("roof", index, { lat: moved.lat, lng: moved.lng });
       });
+      marker.on("contextmenu", () => handlers.current.onRemovePoint("roof", index));
       marker.addTo(group);
     });
   }, [leaflet, roof, editing]);
@@ -371,7 +376,7 @@ export default function RoofMap({
         icon: handle,
         draggable: true,
         keyboard: true,
-        title: `Area corner ${index + 1}`,
+        title: `Area corner ${index + 1}. Drag to move, right-click to remove.`,
         alt: `Area corner ${index + 1}`,
         zIndexOffset: 1000,
       });
@@ -379,6 +384,7 @@ export default function RoofMap({
         const moved = marker.getLatLng();
         handlers.current.onMovePoint("zone", index, { lat: moved.lat, lng: moved.lng });
       });
+      marker.on("contextmenu", () => handlers.current.onRemovePoint("zone", index));
       marker.addTo(group);
     });
   }, [leaflet, zone, editing]);
