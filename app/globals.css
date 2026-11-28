@@ -164,6 +164,20 @@ body {
     @apply relative inline-block after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-helios-gold after:transition-all hover:after:w-full;
   }
 
+  /* Library links are underlined at rest, not only on hover: in a page made
+     mostly of prose, a link has to look like one before the pointer arrives. */
+  .library-link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    text-decoration-color: rgb(var(--helios-accent) / 0.85);
+    transition: text-decoration-color 150ms ease, color 150ms ease;
+  }
+
+  .library-link:hover {
+    text-decoration-color: rgb(var(--helios-ink));
+  }
+
   /* Charts draw in the theme's ink and accent rather than fixed hex, so the
      simulator's profile stays readable when the page goes dark. */
   .chart-axis {

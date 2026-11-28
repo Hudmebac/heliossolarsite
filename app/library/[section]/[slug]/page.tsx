@@ -120,13 +120,13 @@ function ArticleBody({ article }: { article: Article }) {
       <section className="border-b border-helios-dark/10">
         <div className="mx-auto max-w-3xl px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-14">
           <nav aria-label="Breadcrumb" className="text-xs text-helios-dark/60">
-            <Link href="/library/" className="link-underline">
+            <Link href="/library/" className="library-link">
               Library
             </Link>
             <span className="mx-2" aria-hidden>
               /
             </span>
-            <Link href={`/library/${article.section}/`} className="link-underline">
+            <Link href={`/library/${article.section}/`} className="library-link">
               {section?.label ?? article.section}
             </Link>
           </nav>
@@ -160,9 +160,12 @@ function ArticleBody({ article }: { article: Article }) {
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="link-underline text-sm font-medium"
+                    className="library-link text-sm font-medium"
                   >
-                    {source.label}
+                    {source.label}{" "}
+                    <span aria-hidden className="inline-block text-xs">
+                      ↗
+                    </span>
                   </a>
                   <p className="mt-1 text-[10px] uppercase tracking-wider text-helios-dark/60">
                     {source.read}
@@ -209,8 +212,17 @@ function ArticleBody({ article }: { article: Article }) {
             <ul className="mt-3 space-y-2">
               {related.map((item) => (
                 <li key={item.slug}>
-                  <Link href={articleHref(item)} className="link-underline text-sm text-helios-dark/80">
-                    {item.title}
+                  <Link
+                    href={articleHref(item)}
+                    className="group flex min-h-[44px] items-center justify-between gap-3 text-sm text-helios-dark/80 transition hover:text-helios-dark"
+                  >
+                    <span className="library-link">{item.title}</span>
+                    <span
+                      aria-hidden
+                      className="shrink-0 text-helios-dark/40 transition group-hover:translate-x-0.5 group-hover:text-helios-dark"
+                    >
+                      →
+                    </span>
                   </Link>
                 </li>
               ))}

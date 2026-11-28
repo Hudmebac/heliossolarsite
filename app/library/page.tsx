@@ -56,7 +56,7 @@ export default function LibraryPage() {
                   {articles.length} {articles.length === 1 ? "page" : "pages"}
                 </p>
                 <h3 className="mt-2 font-serif text-xl tracking-tight">
-                  <Link href={`/library/${section.id}/`} className="link-underline">
+                  <Link href={`/library/${section.id}/`} className="library-link hover:text-helios-dark/70">
                     {section.label}
                   </Link>
                 </h3>
@@ -64,8 +64,17 @@ export default function LibraryPage() {
                 <ul className="mt-4 space-y-2 border-t border-helios-dark/10 pt-3 text-sm">
                   {articles.map((article) => (
                     <li key={article.slug}>
-                      <Link href={articleHref(article)} className="link-underline text-helios-dark/80">
-                        {article.title}
+                      <Link
+                        href={articleHref(article)}
+                        className="group flex min-h-[44px] items-center justify-between gap-3 text-helios-dark/80 transition hover:text-helios-dark"
+                      >
+                        <span className="library-link">{article.title}</span>
+                        <span
+                          aria-hidden
+                          className="shrink-0 text-helios-dark/40 transition group-hover:translate-x-0.5 group-hover:text-helios-dark"
+                        >
+                          →
+                        </span>
                       </Link>
                     </li>
                   ))}

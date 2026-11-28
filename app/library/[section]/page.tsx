@@ -41,7 +41,7 @@ export default function SectionPage({ params }: { params: { section: string } })
       <section className="border-b border-helios-dark/10">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6 sm:pb-12 sm:pt-14">
           <nav aria-label="Breadcrumb" className="text-xs text-helios-dark/60">
-            <Link href="/library/" className="link-underline">
+            <Link href="/library/" className="library-link">
               Library
             </Link>
             <span className="mx-2" aria-hidden>
@@ -67,7 +67,7 @@ export default function SectionPage({ params }: { params: { section: string } })
                 {article.readMinutes} min read · updated 28 November 2026
               </p>
               <h2 className="mt-2 font-serif text-xl leading-snug tracking-tight">
-                <Link href={articleHref(article)} className="link-underline">
+                <Link href={articleHref(article)} className="library-link hover:text-helios-dark/70">
                   {article.title}
                 </Link>
               </h2>
@@ -75,9 +75,12 @@ export default function SectionPage({ params }: { params: { section: string } })
               <p className="mt-4 border-t border-helios-dark/10 pt-3 text-xs">
                 <Link
                   href={articleHref(article)}
-                  className="link-underline text-helios-dark/80 hover:text-helios-dark"
+                  className="group inline-flex min-h-[44px] items-center gap-1.5 text-helios-dark/80 transition hover:text-helios-dark"
                 >
-                  Read the page
+                  <span className="library-link">Read the page</span>
+                  <span aria-hidden className="transition group-hover:translate-x-0.5">
+                    →
+                  </span>
                 </Link>
               </p>
             </article>
