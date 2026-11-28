@@ -618,15 +618,15 @@ export function batteryPaybackYears(
   if (capital <= 0 || firstYearSaving <= 0) return 0;
   const fade = Math.min(0.5, Math.max(0, options.fade ?? ENERGY.batteryFadePerYear));
   const maxYears = options.maxYears ?? Infinity;
-  if (fade === 0) {
-    const years = capital / firstYearSaving;
-    return years <= maxYears ? years : Infinity;
-  }
-  // Cumulative saving after n years is g(1 - (1-fade)^n) / fade, which tends to
-  // g / fade. Above that ceiling the capital is never repaid.
-  if (capital >= firstYearSaving / fade) return Infinity;
-  const years = Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
-  return years <= maxYears ? Math.max(0, years) : Infinity;
+  // Cumulative saving after n years is g(1 - (1-fade)^n) / fade, which converges
+  // on g / fade, so a capital above that ceiling is never repaid whatever the life.
+  const years =
+    fade === 0
+      ? capital / firstYearSaving
+      : capital >= firstYearSaving / fade
+        ? Infinity
+        : Math.log(1 - (capital * fade) / firstYearSaving) / Math.log(1 - fade);
+  return years <= maxYears ? years : Infinity;
 }
 
 // The battery line on its own. A caller that only prices storage should not have
