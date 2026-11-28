@@ -137,16 +137,20 @@ export default function SolarCalculator() {
     );
   }
 
-  // One anchor for both gas-heated hints, so the link copy cannot drift apart.
-  const ofgemLink = (
-    <a
-      href={OFGEM_TDCV_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="link-underline"
-    >
-      Ofgem&apos;s 2026 values
-    </a>
+  // One Ofgem reference for both gas-heated hints: the anchor and the day it was
+  // read, so the link and its date cannot drift apart.
+  const ofgemSource = (
+    <>
+      <a
+        href={OFGEM_TDCV_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="link-underline"
+      >
+        Ofgem&apos;s 2026 values
+      </a>
+      , read 24 November 2026
+    </>
   );
 
   return (
@@ -424,12 +428,12 @@ export default function SolarCalculator() {
               heating === "none" ? (
                 <>
                   No heating to replace, so only lighting, appliances and hot water are counted.{" "}
-                  {ofgemLink} put a gas-heated home at 2,500 kWh a year, with 1,600 low and 3,800
+                  {ofgemSource}, put a gas-heated home at 2,500 kWh a year, with 1,600 low and 3,800
                   high.
                 </>
               ) : gasHeated ? (
                 <>
-                  From your last bill or meter. {GAS_USAGE_HINT} The source is {ofgemLink}.
+                  From your last bill or meter. {GAS_USAGE_HINT} The source is {ofgemSource}.
                 </>
               ) : (
                 <>From your last bill or meter. {ELECTRIC_USAGE_HINT}</>

@@ -50,7 +50,7 @@ export default function Hero() {
         <dl className="mt-6 grid gap-6 text-sm sm:grid-cols-3">
           {[
             ["No commissions", "We take no payment from installers, at any point."],
-            ["Dated evidence", "Every source carries the date we last read it."],
+            ["Dated evidence", "Every source we cite carries the date we read it."],
             ["Published ranges", "The assumption is shown, not buried."],
           ].map(([term, description]) => (
             <div key={term}>

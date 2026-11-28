@@ -19,7 +19,18 @@ export const metadata: Metadata = {
   },
 };
 
-const SOURCES = [
+// Each row shows the day we read the source, and the document's own publication
+// date where it has one, so a publication date is never passed off as a read
+// date.
+type CalculatorSource = {
+  label: string;
+  detail: string;
+  url: string;
+  published?: string;
+  read: string;
+};
+
+const SOURCES: CalculatorSource[] = [
   {
     label: "Ofgem, Boiler Upgrade Scheme: property owner guidance",
     detail: "£7,500 air or ground source, £2,500 air-to-air, £5,000 biomass, £9,000 off-gas oil or LPG homes to 31 March 2027.",
@@ -42,7 +53,8 @@ const SOURCES = [
     label: "GOV.UK, Extending the ECO4 end date: government response",
     detail: "ECO4 ends 31 December 2026 with no successor obligation.",
     url: "https://www.gov.uk/government/consultations/extending-the-eco4-end-date/outcome/extending-the-eco4-end-date-government-response-html",
-    read: "published 23 January 2026",
+    published: "published 23 January 2026",
+    read: "read 24 November 2026",
   },
   {
     label: "GOV.UK, Apply for the Warm Homes: Local Grant",
@@ -54,7 +66,8 @@ const SOURCES = [
     label: "GOV.UK, Warm Homes Loan Scheme factsheet",
     detail: "Loans up to £15,000 for solar and £15,000 for a battery, open since 26 October 2026.",
     url: "https://www.gov.uk/government/news/warm-homes-loan-scheme-factsheet",
-    read: "published 27 October 2026",
+    published: "published 27 October 2026",
+    read: "read 24 November 2026",
   },
   {
     label: "HMRC, Energy-saving materials and heating equipment (VAT Notice 708/6)",
@@ -66,7 +79,8 @@ const SOURCES = [
     label: "DESNZ, Greenhouse gas reporting: conversion factors 2026",
     detail: `UK grid electricity, generated: ${RATES.carbonFactor} kg CO2e per kWh.`,
     url: "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026",
-    read: "published 11 June 2026",
+    published: "published 11 June 2026",
+    read: "read 24 November 2026",
   },
 ];
 
@@ -213,6 +227,7 @@ export default function SolarCalculatorPage() {
                     </a>
                     <p className="mt-1 text-xs leading-relaxed text-helios-dark/60">{source.detail}</p>
                     <p className="mt-1 text-[10px] uppercase tracking-wider text-helios-dark/60">
+                      {source.published ? `${source.published}, ` : ""}
                       {source.read}
                     </p>
                   </li>
