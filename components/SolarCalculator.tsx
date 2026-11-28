@@ -429,7 +429,7 @@ export default function SolarCalculator() {
                 </>
               ) : gasHeated ? (
                 <>
-                  From your last bill or meter. {GAS_USAGE_HINT} {ofgemLink}.
+                  From your last bill or meter. {GAS_USAGE_HINT} The source is {ofgemLink}.
                 </>
               ) : (
                 <>From your last bill or meter. {ELECTRIC_USAGE_HINT}</>
