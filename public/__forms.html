@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Mailing list - Helios</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 3rem 1.5rem;
+        background: #f7f5f0;
+        color: #1b1b18;
+        font-family: Georgia, "Times New Roman", serif;
+        line-height: 1.6;
+      }
+      p {
+        max-width: 34rem;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Netlify scans the published HTML at deploy time, and a form rendered by a
+      framework build is not always in the files it scans. This hidden copy is
+      the documented skeleton: it has the same name and the same field names as
+      components/MailingForm.tsx, so Netlify registers the form and accepts its
+      submissions. Nobody is meant to open this page.
+    -->
+    <p>Helios mailing list.</p>
+    <p>
+      This page only exists so the signup form can be registered when the site is built. You can
+      close it and return to <a href="/">Helios</a>.
+    </p>
+
+    <form name="mailing-list" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="mailing-list" />
+      <input type="hidden" name="source" value="footer" />
+      <input type="email" name="email" />
+      <input type="text" name="name" />
+      <input type="text" name="postcode" />
+      <input type="text" name="bot-field" />
+    </form>
+  </body>
+</html>

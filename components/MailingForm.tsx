@@ -161,13 +161,15 @@ export default function MailingForm({ source = "site", className = "" }: Props) 
         {status === "sending" ? "Sending your address..." : status === "sent" ? notice : ""}
       </p>
       {status === "error" && (
-        <p role="alert" className="text-xs leading-relaxed text-red-800">
-          {notice}{" "}
-          <a href={fallback} className="link-underline">
+        <div role="alert" className="border border-helios-dark/15 bg-helios-surface p-3">
+          <p className="text-xs leading-relaxed text-red-800">{notice}</p>
+          <a
+            href={fallback}
+            className="mt-2 inline-flex min-h-[44px] items-center justify-center rounded-full border border-helios-dark/25 px-4 text-xs font-medium text-helios-dark hover:bg-helios-dark/5"
+          >
             Email us instead
           </a>
-          .
-        </p>
+        </div>
       )}
     </form>
   );

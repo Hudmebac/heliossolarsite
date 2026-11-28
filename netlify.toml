@@ -14,6 +14,13 @@
   # together if the site ever moves.
   NEXT_PUBLIC_SITE_URL = "https://heliosuk.netlify.app"
 
+# Post processing scans the published HTML for forms. Netlify switched
+# automatic form detection off by default for sites created after April 2023,
+# which leaves the mailing list answering 404. This flag keeps HTML form
+# processing on for every deploy, regardless of the default.
+[build.processing]
+  ignore_html_forms = false
+
 # Hashed build assets never change under the same name.
 [[headers]]
   for = "/_next/static/*"
