@@ -6,7 +6,7 @@ The site is a statically exported Next.js app. Every calculation runs in the bro
 
 **Live site:** https://heliosuk.netlify.app
 
-Preview builds also run at https://helios-vision-b77tx2-preview.freebuff.site. The canonical origin is set in `lib/site.ts` and `netlify.toml`, and can be overridden with `NEXT_PUBLIC_SITE_URL` at build time. Every canonical tag, Open Graph URL, sitemap entry and mailing list return path follows from that one value.
+Preview builds also run at https://helios-vision-b77tx2-preview.freebuff.site. The canonical origin is set in `lib/site.ts` and `netlify.toml`, and can be overridden with `NEXT_PUBLIC_SITE_URL` at build time. Every canonical tag, Open Graph URL and sitemap entry follows from that one value.
 
 ---
 
@@ -217,19 +217,33 @@ House rules for copy:
 
 ---
 
+## Support
+
+`/support/` carries the funding routes. Each is an outbound link, so the page itself collects nothing:
+
+- **Micro-donation**, "Buy Helios a Coffee": a Stripe payment link for one-off amounts towards hosting and the map, weather and satellite APIs.
+- **Helios support**: a second Stripe link for larger one-off contributions.
+- **Octopus referral**: `https://share.octopus.energy/new-grove-296`, the link used on the previous site. Credit amounts and eligibility are Octopus's terms, and the page says so.
+- **Helios Intel**: the same Netlify Forms list as the footer, submitted with `source=support` so the two entry points can be told apart.
+
+The Stripe links and the referral URL are constants at the top of `app/support/page.tsx`. Replace them there if a link is retired, and do not state a credit amount the provider has not promised.
+
+---
+
 ## Deployment
 
 `bun run build` writes a complete static site to `out/`. The live site is hosted on Netlify:
 
 - `netlify.toml` runs `npm run build`, publishes `out/`, pins Node 20 and sets `NEXT_PUBLIC_SITE_URL`. It also adds long caching to hashed assets, a day of caching to the icons, and basic security headers.
 - There is no server runtime, no redirects to configure and no function to deploy. Netlify serves `out/` directly.
-- First deploy: in Netlify choose Add new site, Import an existing project, pick `Hudmebac/heliossolarsite`, and keep the site name `heliosuk`. Build command, publish directory, Node version and `NETLIFY_NEXT_PLUGIN_SKIP` all come from `netlify.toml`, so no dashboard settings or environment variables are needed.
+- First deploy: in Netlify choose Add new site, Import an existing project, pick `Hudmebac/heliossolarsite`, and keep the site name `heliosuk`. Build command, publish directory, Node version and `NETLIFY_NEXT_PLUGIN_SKIP` all come from `netlify.toml`, so no environment variables are needed.
+- Mailing list: the footer and `/support/` forms are Netlify Forms named `mailing-list`, with a `bot-field` honeypot. Every signup is stored under Forms in the Netlify dashboard, so nothing is lost. To have each one emailed as well, open Forms, `mailing-list`, Settings, Form notifications, and add an email notification to `heliosheggie@gmail.com`. That dashboard step is the only setup the form needs.
 
 A Cloudflare Workers manifest is also shipped for the Freebuff preview host: `deploy.json` lists `worker.js` and `out/` as assets, and `worker.js` forces HTML to revalidate so a deployment never leaves a stale page at the edge. Hashed assets keep their long cache.
 
 If the domain changes, update `lib/site.ts`, `netlify.toml` and the `SITE_URL` fallback together, rebuild, then confirm that canonicals, `robots.txt` and `sitemap.xml` all show the new origin.
 
-Routes are static: the home page, four tools, library index, six section pages, eleven article pages, privacy and terms. The operations page is deliberately unlinked, excluded from the sitemap and marked `noindex`, but a static host still serves it to anyone who knows the URL.
+Routes are static: the home page, four tools, library index, six section pages, eleven article pages, support, privacy and terms. The operations page is deliberately unlinked, excluded from the sitemap and marked `noindex`, but a static host still serves it to anyone who knows the URL.
 
 ---
 
@@ -271,7 +285,7 @@ Default theme values: paper `231 231 231`, surface `247 247 247`, ink `10 10 10`
 
 - No analytics, no tracking pixels, no cookies, no accounts.
 - Uploaded quote files are read in the browser and never sent anywhere.
-- The mailing list is the only place personal data is entered. It is delivered by FormSubmit to a mailbox, as stated on `/privacy/`, and the form still works without JavaScript.
+- The mailing list is the only place personal data is entered. Submissions go to Netlify Forms, which stores them for this site's Netlify account and can email a notification; the form still works without JavaScript. Donations are one-off payments through Stripe, which never passes card details to Helios.
 - Theme preference is the only thing stored on the device, in `localStorage`.
 
 ---

@@ -48,8 +48,14 @@ export default function PrivacyPage() {
             receives an account or a profile from us.
           </p>
           <p>
-            The mailing list form is delivered by FormSubmit to the email address above. If you want
-            your address removed, email us and we will delete it.
+            The mailing list form is handled by Netlify Forms. A signup is stored in our Netlify account
+            and a notification is emailed to the address above. Netlify processes the submission on our
+            behalf and is the only third party involved. If you want your address removed, email us and
+            we will delete it.
+          </p>
+          <p>
+            Donations and referral payments are processed by Stripe. We receive the amount, the name and
+            email address you give Stripe, and any note you add, but never your card details.
           </p>
         </div>
 

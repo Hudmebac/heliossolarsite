@@ -1,55 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { SITE_URL } from "@/lib/site";
-
-type MailStatus = "idle" | "sending" | "sent" | "error";
+import MailingForm from "./MailingForm";
 
 export default function Footer() {
-  const [status, setStatus] = useState<MailStatus>("idle");
-  const [notice, setNotice] = useState("");
-
-  // The form still posts natively without JavaScript. With JavaScript it goes
-  // to FormSubmit's JSON endpoint so the result can be announced in place
-  // instead of replacing the page with a thank-you screen.
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const email = String(data.get("email") ?? "").trim();
-    const name = String(data.get("name") ?? "").trim();
-    const postcode = String(data.get("postcode") ?? "").trim();
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStatus("error");
-      setNotice("Enter an email address, for example you@example.com.");
-      return;
-    }
-
-    setStatus("sending");
-    setNotice("");
-    try {
-      const response = await fetch("https://formsubmit.co/ajax/heliosheggie@gmail.com", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          email,
-          ...(name ? { name } : {}),
-          ...(postcode ? { postcode } : {}),
-          _subject: "New Helios mailing list signup",
-        }),
-      });
-      const payload = (await response.json().catch(() => null)) as { success?: string } | null;
-      if (!response.ok || payload?.success === "false") throw new Error("rejected");
-      setStatus("sent");
-      setNotice("Thanks. You are on the list, and you can leave with one click.");
-      form.reset();
-    } catch {
-      setStatus("error");
-      setNotice("That did not send. Check your connection, or email heliosheggie@gmail.com.");
-    }
-  }
-
   return (
     <footer className="border-t border-helios-dark/10 bg-helios-surface">
       <div className="mx-auto max-w-6xl px-6 py-16">
@@ -86,88 +39,7 @@ export default function Footer() {
             </p>
           </div>
 
-          <form
-            action="https://formsubmit.co/heliosheggie@gmail.com"
-            method="POST"
-            onSubmit={handleSubmit}
-            className="space-y-2"
-          >
-            <input type="hidden" name="_subject" value="New Helios mailing list signup" />
-            <input type="hidden" name="_captcha" value="false" />
-            <input type="hidden" name="_next" value={`${SITE_URL}/`} />
-
-            <label htmlFor="mailing-email" className="block text-xs text-helios-dark/70">
-              Email
-            </label>
-            <input
-              id="mailing-email"
-              type="email"
-              name="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              aria-describedby="mailing-status"
-              aria-invalid={status === "error" ? true : undefined}
-              className="h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base outline-none placeholder:text-helios-dark/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
-            />
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="mailing-name" className="block text-xs text-helios-dark/70">
-                  Name (optional)
-                </label>
-                <input
-                  id="mailing-name"
-                  type="text"
-                  name="name"
-                  autoComplete="name"
-                  className="h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="mailing-postcode" className="block text-xs text-helios-dark/70">
-                  Postcode (optional)
-                </label>
-                <input
-                  id="mailing-postcode"
-                  type="text"
-                  name="postcode"
-                  autoComplete="postal-code"
-                  className="h-11 w-full border border-helios-dark/15 bg-helios-surface px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-helios-dark sm:text-sm"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={status === "sending"}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-helios-dark px-5 text-sm font-medium text-helios-slate transition hover:bg-helios-dark/90 disabled:opacity-60 sm:w-auto"
-            >
-              {status === "sending" ? "Joining..." : "Join the list"}
-            </button>
-            <p
-              id="mailing-status"
-              role="status"
-              aria-live="polite"
-              className={`min-h-[1rem] text-xs leading-relaxed ${
-                status === "sent" ? "text-emerald-800" : "text-helios-dark/60"
-              }`}
-            >
-              {status === "sending" ? "Sending your address..." : status === "sent" ? notice : ""}
-            </p>
-            {status === "error" && (
-              <p role="alert" className="text-xs leading-relaxed text-red-800">
-                {notice}
-              </p>
-            )}
-            <p className="text-xs text-helios-dark/60">
-              We use it to send updates only. See the{" "}
-              <a href="/privacy/" className="link-underline">
-                privacy policy
-              </a>
-              .
-            </p>
-          </form>
+          <MailingForm source="footer" />
         </section>
 
         <nav
@@ -194,6 +66,9 @@ export default function Footer() {
           </a>
           <a href="/library/" className="link-underline">
             Library
+          </a>
+          <a href="/support/" className="link-underline">
+            Support Helios
           </a>
           <a href="/privacy/" className="link-underline">
             Privacy

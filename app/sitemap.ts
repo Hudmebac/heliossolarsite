@@ -24,6 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
       lastModified: article.updated,
     })),
+    { url: `${SITE_URL}/support/`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${SITE_URL}/privacy/`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/terms/`, changeFrequency: "yearly", priority: 0.3 },
   ];

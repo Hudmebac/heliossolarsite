@@ -53,6 +53,14 @@ export default function EthosGrid() {
           </Reveal>
         ))}
       </div>
+
+      <p className="mt-8 text-sm text-helios-dark/60">
+        Helios takes no installer money. If it saved you time,{" "}
+        <a href="/support/" className="link-underline">
+          support the work
+        </a>
+        .
+      </p>
     </section>
   );
 }
