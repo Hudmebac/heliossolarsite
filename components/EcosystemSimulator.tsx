@@ -293,7 +293,6 @@ export default function EcosystemSimulator() {
     return option.kwh > 0 && gain > 0
       ? batteryPaybackWithReplacement(batteryCapital(option.kwh), gain, {
           lifeYears: batteryLifeYears,
-          horizonYears: Math.min(ENERGY.lifetimeYears, batteryLifeYears * 2),
         })
       : Infinity;
   };
@@ -509,20 +508,8 @@ export default function EcosystemSimulator() {
           </p>
 
           <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
-            Payback in the table is counted over one pack's life. Never means not inside that life, not
-            never at all.{" "}
-            {bestTwoPack ? (
-              <>
-                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
-                full capacity, repays the pair by year {bestTwoPack.years} at {bestTwoPack.kwh} kWh.
-              </>
-            ) : (
-              <>
-                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
-                full capacity, still leaves no size repaying inside the array's{" "}
-                {ENERGY.lifetimeYears} years.
-              </>
-            )}
+            Payback is counted over one pack's life, so never means not inside that life, not never at
+            all.
           </p>
 
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
@@ -603,8 +590,20 @@ export default function EcosystemSimulator() {
               ? ` plus ${Math.round(ENERGY.vatAfterRelief * 100)}% VAT, because the relief ends ${ENERGY.vatReliefEnds}`
               : ", which is VAT-free while the 0% relief runs"}
             . That saving fades {Math.round(ENERGY.batteryFadePerYear * 100)}% a year as the cells age,
-            and a payback figure is the year the faded savings have covered the cost. Backup power and
-            independence are the usual reasons to buy one, and neither is priced here.
+            and a payback figure is the year the faded savings have covered the cost.{" "}
+            {bestTwoPack ? (
+              <>
+                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
+                full capacity, repays the pair by year {bestTwoPack.years} at {bestTwoPack.kwh} kWh.
+              </>
+            ) : (
+              <>
+                Buying a second pack at year {batteryLifeYears}, priced the same and starting back at
+                full capacity, still leaves no size repaying inside the array's{" "}
+                {ENERGY.lifetimeYears} years.
+              </>
+            )}{" "}
+            Backup power and independence are the usual reasons to buy one, and neither is priced here.
           </p>
 
           <details className="mt-3 border-t border-helios-dark/10 pt-3 text-xs text-helios-dark/70">

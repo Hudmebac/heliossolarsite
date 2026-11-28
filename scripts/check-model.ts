@@ -332,50 +332,13 @@ check(
   `${batteryLife} years against the array's ${ENERGY.lifetimeYears}`,
 );
 
-// The two verdicts the site publishes: the default household on the standard
-// rate does not repay, a cheap-window household does.
-function batteryPaybackCase(
-  kwp: number,
-  usage: number,
-  tariffId: "standard" | "intelligent" | "flux",
-  batteryKwh: number,
-): number {
-  const none = simulateYear({ kwp, batteryKwh: 0, annualUsageKwh: usage, evKwhPerDay: 0, tariffId });
-  const fitted = simulateYear({
-    kwp,
-    batteryKwh,
-    annualUsageKwh: usage,
-    evKwhPerDay: 0,
-    tariffId,
-  });
-  const gain = fitted.savings - none.savings;
-  // The same cap the page applies: a payback past the pack's life is never.
-  return gain > 0 ? batteryPaybackYears(batteryCost(batteryKwh), gain, { maxYears: batteryLife }) : 0;
-}
-
-const noPayback = batteryPaybackCase(4.3, 2500, "standard", 2);
-check(
-  "a standard-rate household does not repay a battery inside its life",
-  !(noPayback > 0 && noPayback <= batteryLife),
-  `${Number.isFinite(noPayback) ? `${noPayback.toFixed(0)} years` : "never"} against a ${batteryLife}-year life`,
-);
-
-const paysBack = batteryPaybackCase(4, 5000, "intelligent", 2);
-check(
-  "a cheap-window household repays a 2 kWh battery inside its life",
-  paysBack > 0 && paysBack <= batteryLife,
-  `${paysBack.toFixed(1)} years against a ${batteryLife}-year life`,
-);
-
-// 15. A second pack, bought at the pack's life and priced the same, is modelled.
-// Because the replacement resets the fade, each pack earns the same, so two packs
-// repay a life after one does and cannot rescue a size that one pack misses.
+// One simulation per case, priced both ways: the pack on its own, and the pair.
 function batteryPaybackPair(
   kwp: number,
   usage: number,
   tariffId: "standard" | "intelligent" | "flux",
   batteryKwh: number,
-): { single: number; double: number } {
+): { single: number; double: number; capital: number; gain: number } {
   const none = simulateYear({ kwp, batteryKwh: 0, annualUsageKwh: usage, evKwhPerDay: 0, tariffId });
   const fitted = simulateYear({
     kwp,
@@ -385,26 +348,56 @@ function batteryPaybackPair(
     tariffId,
   });
   const gain = fitted.savings - none.savings;
-  if (gain <= 0) return { single: 0, double: 0 };
   const capital = batteryCost(batteryKwh);
+  if (gain <= 0) return { single: 0, double: 0, capital, gain };
   return {
+    // The same cap the page applies: a payback past the pack's life is never.
     single: batteryPaybackYears(capital, gain, { maxYears: batteryLife }),
     double: batteryPaybackWithReplacement(capital, gain),
+    capital,
+    gain,
   };
 }
 
-const pair = batteryPaybackPair(4, 5000, "intelligent", 2);
+// The two verdicts the site publishes: the default household on the standard
+// rate does not repay, a cheap-window household does.
+const standardHome = batteryPaybackPair(4.3, 2500, "standard", 2);
 check(
-  "a second pack repays a life after the first",
-  Number.isFinite(pair.double) && Math.abs(pair.double - (pair.single + batteryLife)) <= 1,
-  `${pair.double} years for two packs against ${pair.single.toFixed(1)} for one`,
+  "a standard-rate household does not repay a battery inside its life",
+  !(standardHome.single > 0 && standardHome.single <= batteryLife),
+  `${Number.isFinite(standardHome.single) ? `${standardHome.single.toFixed(0)} years` : "never"} against a ${batteryLife}-year life`,
 );
 
-const missed = batteryPaybackPair(4.3, 2500, "standard", 2);
+const cheapWindow = batteryPaybackPair(4, 5000, "intelligent", 2);
+check(
+  "a cheap-window household repays a 2 kWh battery inside its life",
+  cheapWindow.single > 0 && cheapWindow.single <= batteryLife,
+  `${cheapWindow.single.toFixed(1)} years against a ${batteryLife}-year life`,
+);
+
+// 15. A second pack, bought at the pack's life and priced the same, is modelled.
+// Because the replacement resets the fade, each pack earns the same, so two packs
+// repay a life after one does and cannot rescue a size that one pack misses.
+check(
+  "a second pack repays a life after the first",
+  Number.isFinite(cheapWindow.double) &&
+    Math.abs(cheapWindow.double - (cheapWindow.single + batteryLife)) <= 1,
+  `${cheapWindow.double} years for two packs against ${cheapWindow.single.toFixed(1)} for one`,
+);
+
 check(
   "a second pack does not rescue a size that misses",
-  missed.double === Infinity,
-  `${missed.double === Infinity ? "never" : `${missed.double.toFixed(0)} years`} with two packs`,
+  standardHome.double === Infinity,
+  `${standardHome.double === Infinity ? "never" : `${standardHome.double.toFixed(0)} years`} with two packs`,
+);
+
+// The replacement model with a single pack has to agree with the single-pack one,
+// or the two functions have drifted apart.
+const onePack = batteryPaybackWithReplacement(cheapWindow.capital, cheapWindow.gain, { packs: 1 });
+check(
+  "one pack in the replacement model matches the single-pack model",
+  Math.abs(onePack - cheapWindow.single) <= 1,
+  `${onePack} years against ${cheapWindow.single.toFixed(1)}`,
 );
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
