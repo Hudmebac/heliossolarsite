@@ -56,9 +56,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // The theme attribute is deliberately not rendered here. The boot script
+    // below owns it, and a React re-render must not be able to reset a saved
+    // choice back to the default. The :root tokens supply the default look.
     <html
       lang="en-GB"
-      data-theme="helios"
       suppressHydrationWarning
       className={`${inter.variable} ${playfair.variable}`}
     >

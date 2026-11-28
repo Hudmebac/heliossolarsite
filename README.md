@@ -276,7 +276,7 @@ Every colour resolves through tokens, which is why a theme is a block of numbers
 --helios-ink, --helios-paper, --helios-surface, --helios-accent, --helios-accent-text
 ```
 
-Six themes ship: Helios (default, black and gold on soft grey), Light, Dark, Accessibility (larger type, stronger borders, underlined links), Future and Ember. The choice is stored under `helios-theme` and applied before first paint by a small script in `lib/theme.ts`, so there is no flash.
+Six themes ship: Helios (default, black and gold on soft grey), Light, Dark, Accessibility (larger type, stronger borders, underlined links), Future and Ember. The choice is stored under `helios-theme` and applied before first paint by a small script in `lib/theme.ts`, so there is no flash. The server does not render a `data-theme` attribute: `:root` carries the default tokens and the script owns the attribute, so a React re-render or a failed hydration cannot put a saved choice back to Helios. A `storage` listener in the switcher applies a change made in another tab.
 
 Default theme values: paper `231 231 231`, surface `247 247 247`, ink `10 10 10`, accent `212 175 55`. Body text measures 16:1 on paper, muted text 4.9:1, accent text 4.7:1.
 

@@ -37,12 +37,22 @@ export default function ThemeSwitcher() {
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Read the value the boot script applied, so the tick matches the page.
+  // Read the value the boot script applied, so the tick matches the page, and
+  // follow a change made in another tab. The attribute is the one source of
+  // truth; localStorage is only the copy that survives a reload.
   useEffect(() => {
-    const current = document.documentElement.getAttribute("data-theme");
-    if (current && (THEME_IDS as readonly string[]).includes(current)) {
-      setTheme(current as ThemeId);
+    function apply(next: string | null) {
+      if (next && (THEME_IDS as readonly string[]).includes(next)) {
+        document.documentElement.setAttribute("data-theme", next);
+        setTheme(next as ThemeId);
+      }
     }
+    apply(document.documentElement.getAttribute("data-theme"));
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY) apply(event.newValue);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   // Focus lands on the theme in use, so a keyboard user starts from the tick
