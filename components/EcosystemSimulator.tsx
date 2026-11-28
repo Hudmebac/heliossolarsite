@@ -277,6 +277,13 @@ export default function EcosystemSimulator() {
     .map(paybackFor)
     .filter((years) => years > 0);
   const cheapestPayback = batteryPaybacks.length > 0 ? Math.min(...batteryPaybacks) : 0;
+  // Whether any size pays for itself, by the same test the payback column uses:
+  // money back inside the life the model credits the system with.
+  const bestValue = sweepWithCurrent
+    .filter((option) => option.kwh > 0)
+    .map((option) => ({ kwh: option.kwh, years: paybackFor(option) }))
+    .filter((row) => row.years > 0 && row.years <= ENERGY.lifetimeYears)
+    .sort((a, b) => a.years - b.years)[0];
 
   // The one scheme that can pay towards storage lends rather than grants, so it
   // spreads the capital without moving the payback. Modelled over five years at
@@ -467,6 +474,28 @@ export default function EcosystemSimulator() {
           <h2 id="battery-heading" className="text-[11px] font-semibold uppercase tracking-eyebrow text-helios-dark/60">
             What storage does to the bill
           </h2>
+          <p className="mt-3 border-l-2 border-helios-gold pl-3 text-sm leading-relaxed text-helios-dark">
+            <span className="font-semibold">Verdict: </span>
+            {bestValue ? (
+              <>
+                storage pays for itself at this array and usage, at {bestValue.kwh} kWh. That size
+                returns its own cost in about {bestValue.years.toFixed(0)} years on the extra saving it
+                adds, inside the {ENERGY.lifetimeYears} the model credits the system with.
+              </>
+            ) : cheapestPayback > 0 ? (
+              <>
+                storage does not pay for itself at this array and usage. The best of these sizes still
+                takes about {cheapestPayback.toFixed(0)} years to return its own cost on the extra saving
+                it adds, and the model credits the system with {ENERGY.lifetimeYears}.
+              </>
+            ) : (
+              <>
+                storage does not pay for itself at this array and usage. No size adds enough annual
+                saving to repay its cost at all.
+              </>
+            )}
+          </p>
+
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
             {recommended.kwh > 0 ? (
               <>
@@ -479,9 +508,6 @@ export default function EcosystemSimulator() {
                   ? `about ${recommendedPayback.toFixed(0)} years`
                   : "longer than the model runs"}{" "}
                 to repay on savings alone.
-                {cheapestPayback > ENERGY.lifetimeYears
-                  ? ` No size here repays itself inside the ${ENERGY.lifetimeYears} years the model credits the system with.`
-                  : ""}
               </>
             ) : (
               <>At this usage, storage does not change the annual figure enough to matter. The array alone does the work.</>
