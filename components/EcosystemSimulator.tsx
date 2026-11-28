@@ -490,8 +490,8 @@ export default function EcosystemSimulator() {
           </p>
 
           <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
-            Payback is counted over one pack's life. A replacement at year {batteryLifeYears} is not
-            priced, so no figure here credits storage beyond it.
+            Payback is counted over one pack's life, and a replacement at year {batteryLifeYears} is not
+            priced. Never means not inside that life, not never at all.
           </p>
 
           <p className="mt-3 text-sm leading-relaxed text-helios-dark/75">
