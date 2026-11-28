@@ -280,28 +280,37 @@ check(
 // decide the published verdict. Change either and these fail.
 const batteryLife = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
 
-// A saving that fades converges on firstYearSaving / fade. Above that ceiling the
-// capital is never repaid, however long the battery is assumed to last.
-const ceiling = 141 / ENERGY.batteryFadePerYear;
+// The cases are built from the model rather than typed in: a real battery's
+// capital, and savings set as fractions of what the fade can ever return. Move a
+// price and these move with it, instead of describing a system nobody can buy.
+const fade = ENERGY.batteryFadePerYear;
+const unitCapital = batteryCost(2);
+
+// Every faded saving converges on gain / fade, so a battery whose simple payback
+// runs past 1 / fade never repays. A saving below that ceiling proves the branch.
+const hopelessGain = unitCapital * fade * 0.8;
 check(
   "faded savings below the capital never repay",
-  batteryPaybackYears(7150, 141) === Infinity,
-  `£141 a year against £7,150 with a ${money(ceiling)} ceiling at ${Math.round(
-    ENERGY.batteryFadePerYear * 100,
-  )}% fade`,
+  batteryPaybackYears(unitCapital, hopelessGain) === Infinity,
+  `${money(hopelessGain)} a year against ${money(unitCapital)}, ceiling ${money(
+    hopelessGain / fade,
+  )}`,
 );
 
+// Twice the ceiling repays, but only after the fade has stretched the payback.
+const reachableGain = unitCapital * fade * 2;
+const simpleYears = unitCapital / reachableGain;
 check(
   "zero fade is the simple division",
-  close(batteryPaybackYears(1500, 49, 0), 1500 / 49, 0.001),
-  `${(1500 / 49).toFixed(1)} years`,
+  close(batteryPaybackYears(unitCapital, reachableGain, 0), simpleYears, 0.001),
+  `${simpleYears.toFixed(1)} years`,
 );
 
-const fadedYears = batteryPaybackYears(1500, 49);
+const fadedYears = batteryPaybackYears(unitCapital, reachableGain);
 check(
   "fade lengthens the payback",
-  fadedYears > 1500 / 49,
-  `${fadedYears.toFixed(1)} years against ${(1500 / 49).toFixed(1)} without fade`,
+  fadedYears > simpleYears,
+  `${fadedYears.toFixed(1)} years against ${simpleYears.toFixed(1)} without fade`,
 );
 
 check(
