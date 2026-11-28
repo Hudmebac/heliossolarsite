@@ -173,7 +173,7 @@ check(
 check(
   "the published payback allows for rising prices and declining output",
   Number.isFinite(result.paybackYears) && result.paybackYears < result.simplePaybackYears,
-  `${result.paybackYears} years against ${result.simplePaybackYears.toFixed(1)} flat`,
+  `${result.paybackYears.toFixed(1)} years against ${result.simplePaybackYears.toFixed(1)} flat`,
 );
 
 // 7a. The worked example the payback rule is easiest to check on: £24,000 and
@@ -187,23 +187,41 @@ const exampleModelled = paybackYears(24000, 2000);
 check(
   "rising prices bring that system inside 12 years",
   exampleModelled < 12,
-  `${exampleModelled} years at ${Math.round(ENERGY.energyPriceRise * 100)}% a year`,
+  `${exampleModelled.toFixed(1)} years at ${Math.round(ENERGY.energyPriceRise * 100)}% a year`,
 );
 check(
   "panel decline alone pushes it out",
   paybackYears(24000, 2000, { rise: 0 }) > 12,
-  `${paybackYears(24000, 2000, { rise: 0 })} years at ${(ENERGY.panelDegradationPerYear * 100).toFixed(
+  `${paybackYears(24000, 2000, { rise: 0 }).toFixed(1)} years at ${(ENERGY.panelDegradationPerYear * 100).toFixed(
     1,
   )}% a year`,
 );
+// An inverter falls at year 12, so only a payback that runs past year 12 pays
+// for it, and the extra 800 is then spread over the year it is reached.
+const exampleWithInverter = paybackYears(24000, 2000, {
+  rise: 0,
+  decay: 0,
+  extraCosts: [{ year: 12, amount: 800 }],
+});
 check(
   "an inverter in year 12 adds its cost to what has to be repaid",
-  paybackYears(24000, 2000, {
-    rise: 0,
-    decay: 0,
-    extraCosts: [{ year: 12, amount: 800 }],
-  }) === 13,
-  `${paybackYears(24000, 2000, { rise: 0, decay: 0, extraCosts: [{ year: 12, amount: 800 }] })} years`,
+  close(exampleWithInverter, 12.4, 0.001),
+  `${exampleWithInverter.toFixed(1)} years`,
+);
+check(
+  "a payback lands inside the year it is reached, not at that year's end",
+  close(paybackYears(4650, 714, { rise: 0, decay: 0 }), 4650 / 714, 0.001),
+  `${paybackYears(4650, 714, { rise: 0, decay: 0 }).toFixed(2)} years for £4,650 over £714 flat`,
+);
+const carbonFlat =
+  (result.annualKwh * ENERGY.carbonFactor * ENERGY.lifetimeYears) / 1000;
+const degradationShare =
+  (1 - Math.pow(1 - ENERGY.panelDegradationPerYear, ENERGY.lifetimeYears)) /
+  (ENERGY.panelDegradationPerYear * ENERGY.lifetimeYears);
+check(
+  "carbon over the life allows for panel decline",
+  close(result.carbonLifetimeTonnes, carbonFlat * degradationShare, 0.01),
+  `${result.carbonLifetimeTonnes.toFixed(1)} t against a flat ${carbonFlat.toFixed(1)} t`,
 );
 check(
   "a payback not reached inside the horizon is never",

@@ -649,9 +649,14 @@ export function paybackYears(
   let saved = 0;
   let spend = capital;
   for (let year = 1; year <= maxYears; year += 1) {
-    saved += firstYearSaving * Math.pow(1 + rise, year - 1) * Math.pow(1 - decay, year - 1);
     for (const cost of extraCosts) if (cost.year === year) spend += Math.max(0, cost.amount);
-    if (saved >= spend) return year;
+    const yearSaving = firstYearSaving * Math.pow(1 + rise, year - 1) * Math.pow(1 - decay, year - 1);
+    if (saved + yearSaving >= spend) {
+      // The fraction of the year that was needed, so £4,650 over £714 reads as
+      // 6.5 years rather than being rounded up to 7.
+      return year - 1 + Math.min(1, (spend - saved) / yearSaving);
+    }
+    saved += yearSaving;
   }
   return Infinity;
 }

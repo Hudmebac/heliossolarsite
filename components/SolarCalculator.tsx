@@ -572,7 +572,12 @@ export default function SolarCalculator() {
               {
                 label: "Used at home",
                 value: `${number.format(result.selfConsumedKwh)} kWh`,
-                note: `${Math.round(result.selfConsumptionShare * 100)}% of generation`,
+                // The pounds, not just the kWh: a reader pricing the kWh at the
+                // import rate without the battery's losses gets a figure above
+                // the saving, because the round trip keeps about 90% of it.
+                note: `${Math.round(result.selfConsumptionShare * 100)}% of generation, ${gbp.format(
+                  result.importSaving,
+                )} avoided at import rate${batteryKwh > 0 ? ", after battery losses" : ""}`,
               },
               {
                 label: "Exported",
@@ -582,7 +587,7 @@ export default function SolarCalculator() {
               {
                 label: "Carbon saved",
                 value: `${(result.carbonPerYearKg / 1000).toFixed(2)} t a year`,
-                note: `${result.carbonLifetimeTonnes.toFixed(1)} t over ${RATES.lifetimeYears} years`,
+                note: `${result.carbonLifetimeTonnes.toFixed(1)} t over ${RATES.lifetimeYears} years, allowing for panel decline`,
               },
               {
                 label: "VAT",
@@ -623,7 +628,9 @@ export default function SolarCalculator() {
               . It counts electricity rising {Math.round(ENERGY.energyPriceRise * 100)}% a year above
               general inflation, panels easing {(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a
               year, and a replacement inverter at year {ENERGY.inverterReplacementYear} for{" "}
-              {gbp.format(result.inverterReplacement)}. With prices flat it is{" "}
+              {gbp.format(result.inverterReplacement)}. That replacement is only reached by a payback
+              that runs past year {ENERGY.inverterReplacementYear}; a shorter one never gets there, so
+              it is not charged for it. With prices flat it is{" "}
               {Number.isFinite(result.simplePaybackYears)
                 ? `${result.simplePaybackYears.toFixed(1)} years`
                 : "never"}

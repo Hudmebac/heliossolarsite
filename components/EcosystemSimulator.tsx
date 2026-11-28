@@ -473,7 +473,7 @@ export default function EcosystemSimulator() {
             in about{" "}
             <strong className="text-helios-slate">
               {Number.isFinite(systemPayback) && systemPayback > 0
-                ? `${systemPayback} years`
+                ? `${systemPayback.toFixed(1)} years`
                 : `never inside the ${ENERGY.lifetimeYears} years the array is modelled for`}
             </strong>
             . That counts electricity rising {Math.round(ENERGY.energyPriceRise * 100)}% a year, panels
@@ -549,8 +549,10 @@ export default function EcosystemSimulator() {
           </p>
           {Number.isFinite(systemPayback) && !paysBack ? (
             <p className="mt-2 text-xs leading-relaxed text-helios-dark/60">
-              {Number.isFinite(arrayOnlyPayback) ? `The array on its own repays in about ${arrayOnlyPayback} years. ` : ""}
-              The bottom line's {systemPayback} years is the array and the battery together, and here
+              {Number.isFinite(arrayOnlyPayback)
+                ? `The array on its own repays in about ${arrayOnlyPayback.toFixed(1)} years. `
+                : ""}
+              The bottom line's {systemPayback.toFixed(1)} years is the array and the battery together, and here
               it is the array doing the earning: the battery's extra saving does not clear its own
               cost.
             </p>

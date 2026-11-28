@@ -187,7 +187,7 @@ export const CALCULATOR_ASSUMPTIONS: EvidenceItem[] = [
   },
   {
     label: "Carbon",
-    text: `${ENERGY.carbonFactor} kg CO2e per kWh, the DESNZ 2026 factor for UK grid electricity generated, held flat for ${ENERGY.lifetimeYears} years. A cleaner grid would lower the saving.`,
+    text: `${ENERGY.carbonFactor} kg CO2e per kWh, the DESNZ 2026 factor for UK grid electricity generated, counted over ${ENERGY.lifetimeYears} years with generation easing ${(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a year as the panels age. A cleaner grid would lower the saving.`,
   },
   {
     label: "Payback",
@@ -365,7 +365,7 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
   },
   {
     label: "Carbon",
-    text: `${ENERGY.carbonFactor} kg CO2e per kWh for UK grid electricity generated, the DESNZ 2026 factor, held flat for ${ENERGY.lifetimeYears} years.`,
+    text: `${ENERGY.carbonFactor} kg CO2e per kWh for UK grid electricity generated, the DESNZ 2026 factor, counted over ${ENERGY.lifetimeYears} years with generation easing ${(ENERGY.panelDegradationPerYear * 100).toFixed(1)}% a year.`,
   },
 ];
 

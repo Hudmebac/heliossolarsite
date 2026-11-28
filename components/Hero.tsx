@@ -20,7 +20,7 @@ export default function Hero() {
 
         <h1 className="mt-6 max-w-4xl font-serif text-[2.6rem] leading-[1.06] tracking-tight sm:text-6xl">
           Solar, batteries and EV charging,
-          <span className="block text-helios-dark/50">decided on evidence -</span>
+          <span className="block text-helios-dark/65">decided on evidence -</span>
           not on a sales visit.
         </h1>
 

@@ -103,6 +103,14 @@ export function calculate(input: CalculatorInput): CalculatorResult {
 
   const annualSaving = model.annualSaving;
   const exportIncome = Math.round((model.year.exportKwh * ENERGY.exportRateP) / 100);
+  // Panels fade, so a lifetime total that multiplies year one by 25 overstates
+  // it. This is the sum of the annual decline factors over the life, as a share
+  // of the flat total.
+  const lifetimeShare =
+    ENERGY.panelDegradationPerYear > 0
+      ? (1 - Math.pow(1 - ENERGY.panelDegradationPerYear, ENERGY.lifetimeYears)) /
+        (ENERGY.panelDegradationPerYear * ENERGY.lifetimeYears)
+      : 1;
   // The rest of the saving is import avoided, after any battery losses.
   const importSaving = Math.max(0, annualSaving - exportIncome);
 
@@ -136,7 +144,8 @@ export function calculate(input: CalculatorInput): CalculatorResult {
     loanCap,
     roiPct: model.returnPct,
     carbonPerYearKg: Math.round(annualKwh * ENERGY.carbonFactor),
-    carbonLifetimeTonnes: (annualKwh * ENERGY.carbonFactor * ENERGY.lifetimeYears) / 1000,
+    carbonLifetimeTonnes:
+      (annualKwh * ENERGY.carbonFactor * ENERGY.lifetimeYears * lifetimeShare) / 1000,
   };
 }
 
