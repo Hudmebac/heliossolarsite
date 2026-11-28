@@ -8,16 +8,16 @@ import MailingForm from "@/components/MailingForm";
 // one-off contributions. Neither is a subscription.
 const STRIPE_MICRO = "https://buy.stripe.com/8x23cvgl1cfm7xng4O8so00";
 const STRIPE_SUPPORT = "https://buy.stripe.com/eVq00jfgXbbiaJz05Q8so01";
-// The same Octopus referral used on the previous site. Credit terms are set by
-// Octopus; we do not state an amount they have not promised in writing.
-const OCTOPUS_REFERRAL = "https://share.octopus.energy/new-grove-296";
+// EDF referral link. Credit terms are set by EDF; the page repeats the amounts
+// EDF's referral page states and says who sets the terms.
+const EDF_REFERRAL = "https://edfenergy.com/quote/refer-a-friend/playful-tuna-3754";
 
 const CONTACT_EMAIL = "heliosheggie@gmail.com";
 
 export const metadata: Metadata = {
   title: "Support Helios",
   description:
-    "Helios is free and independent. Support the hosting, the data work and the next tool with a one-off donation, an Octopus referral, or by joining the Helios Intel list.",
+    "Helios is free and independent. Support the hosting, the data work and the next tool with a one-off donation, an EDF referral, or by joining the Helios Intel list.",
   alternates: { canonical: "/support/" },
 };
 
@@ -115,19 +115,18 @@ export default function SupportPage() {
           <article className="bg-helios-slate p-6">
             <p className="eyebrow">Energy switch</p>
             <h2 id="switch-heading" className="mt-3 font-serif text-2xl leading-snug">
-              Switch to Octopus
+              Switch to EDF
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-helios-dark/70">
-              Move your supply using our referral link. Octopus pays the referral credit to both sides,
-              usually £50 each, once the switch completes. You switch on Octopus&apos;s own terms; the
-              credit is the only difference.
+              Join EDF with our referral link and you get £75, while Helios gets £100. You switch on
+              EDF&apos;s own terms; the credit is the only difference.
             </p>
             <div className="mt-6">
-              <ExternalLink href={OCTOPUS_REFERRAL}>Claim £50 credit</ExternalLink>
+              <ExternalLink href={EDF_REFERRAL}>Claim £75 credit</ExternalLink>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-helios-dark/60">
-              The amount, eligibility and timing of the credit are set by Octopus, not by Helios. Check
-              their terms before you switch.
+              The amount, eligibility and timing of the credit are set by EDF, not by Helios. Check
+              EDF&apos;s terms before you switch.
             </p>
           </article>
 

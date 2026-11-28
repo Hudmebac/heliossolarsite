@@ -224,7 +224,7 @@ House rules for copy:
 
 - **Micro-donation**, "Buy Helios a Coffee": a Stripe payment link for one-off amounts towards hosting and the map, weather and satellite APIs.
 - **Helios support**: a second Stripe link for larger one-off contributions.
-- **Octopus referral**: `https://share.octopus.energy/new-grove-296`, the link used on the previous site. Credit amounts and eligibility are Octopus's terms, and the page says so.
+- **EDF referral**: `https://edfenergy.com/quote/refer-a-friend/playful-tuna-3754`. EDF's referral terms pay £75 to the household joining and £100 to Helios; the page says EDF sets the amount, eligibility and timing.
 - **Helios Intel**: the same Netlify Forms list as the footer, submitted with `source=support` so the two entry points can be told apart.
 
 The Stripe links and the referral URL are constants at the top of `app/support/page.tsx`. Replace them there if a link is retired, and do not state a credit amount the provider has not promised.
