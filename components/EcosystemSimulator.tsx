@@ -483,9 +483,9 @@ export default function EcosystemSimulator() {
               </>
             ) : quickestAny && Number.isFinite(quickestAny.years) ? (
               <>
-                storage does not pay for itself at this array and usage. The best of these sizes still
-                takes about {quickestAny.years.toFixed(0)} years to return its own cost on the extra
-                saving it adds, and the model credits a battery with {batteryLifeYears} years.
+                storage does not pay for itself at this array and usage. The quickest size here does
+                not return its own cost inside the {batteryLifeYears} years the model credits a battery
+                with, and the payback column shows how far past that it runs.
               </>
             ) : (
               <>

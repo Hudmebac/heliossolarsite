@@ -12,6 +12,8 @@ import { calculate } from "../lib/solar-calculator";
 import {
   ENERGY,
   azimuthFactor,
+  batteryCost,
+  batteryPaybackYears,
   modelSystem,
   pitchFactor,
   simulateYear,
@@ -272,6 +274,74 @@ check(
   "an EV adds 7 kWh a day to load",
   close(withEv.loadKwh - model.year.loadKwh, 7 * 365, 1),
   `${kwh(withEv.loadKwh)} against ${kwh(model.year.loadKwh)} without`,
+);
+
+// 14. Battery payback counts capacity fade, and the fade rate and battery life
+// decide the published verdict. Change either and these fail.
+const batteryLife = Math.min(ENERGY.batteryLifetimeYears, ENERGY.lifetimeYears);
+
+// A saving that fades converges on firstYearSaving / fade. Above that ceiling the
+// capital is never repaid, however long the battery is assumed to last.
+const ceiling = 141 / ENERGY.batteryFadePerYear;
+check(
+  "faded savings below the capital never repay",
+  batteryPaybackYears(7150, 141) === Infinity,
+  `£141 a year against £7,150 with a ${money(ceiling)} ceiling at ${Math.round(
+    ENERGY.batteryFadePerYear * 100,
+  )}% fade`,
+);
+
+check(
+  "zero fade is the simple division",
+  close(batteryPaybackYears(1500, 49, 0), 1500 / 49, 0.001),
+  `${(1500 / 49).toFixed(1)} years`,
+);
+
+const fadedYears = batteryPaybackYears(1500, 49);
+check(
+  "fade lengthens the payback",
+  fadedYears > 1500 / 49,
+  `${fadedYears.toFixed(1)} years against ${(1500 / 49).toFixed(1)} without fade`,
+);
+
+check(
+  "a battery is credited with less life than the array",
+  batteryLife < ENERGY.lifetimeYears && batteryLife === ENERGY.batteryLifetimeYears,
+  `${batteryLife} years against the array's ${ENERGY.lifetimeYears}`,
+);
+
+// The two verdicts the site publishes: the default household on the standard
+// rate does not repay, a cheap-window household does.
+function batteryPaybackCase(
+  kwp: number,
+  usage: number,
+  tariffId: "standard" | "intelligent" | "flux",
+  batteryKwh: number,
+): number {
+  const none = simulateYear({ kwp, batteryKwh: 0, annualUsageKwh: usage, evKwhPerDay: 0, tariffId });
+  const fitted = simulateYear({
+    kwp,
+    batteryKwh,
+    annualUsageKwh: usage,
+    evKwhPerDay: 0,
+    tariffId,
+  });
+  const gain = fitted.savings - none.savings;
+  return gain > 0 ? batteryPaybackYears(batteryCost(batteryKwh), gain) : 0;
+}
+
+const noPayback = batteryPaybackCase(4.3, 2500, "standard", 2);
+check(
+  "a standard-rate household does not repay a battery inside its life",
+  !(noPayback > 0 && noPayback <= batteryLife),
+  `${Number.isFinite(noPayback) ? `${noPayback.toFixed(0)} years` : "never"} against a ${batteryLife}-year life`,
+);
+
+const paysBack = batteryPaybackCase(4, 5000, "intelligent", 2);
+check(
+  "a cheap-window household repays a 2 kWh battery inside its life",
+  paysBack > 0 && paysBack <= batteryLife,
+  `${paysBack.toFixed(1)} years against a ${batteryLife}-year life`,
 );
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

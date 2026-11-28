@@ -607,7 +607,7 @@ export type SystemCost = {
 export function batteryPaybackYears(
   capital: number,
   firstYearSaving: number,
-  fadePerYear = ENERGY.batteryFadePerYear,
+  fadePerYear: number = ENERGY.batteryFadePerYear,
 ): number {
   if (capital <= 0 || firstYearSaving <= 0) return 0;
   const fade = Math.min(0.5, Math.max(0, fadePerYear));
