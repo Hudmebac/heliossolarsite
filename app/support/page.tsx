@@ -118,15 +118,18 @@ export default function SupportPage() {
               Switch to EDF
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-helios-dark/70">
-              Join EDF with our referral link and you get £75, while Helios gets £100. You switch on
-              EDF&apos;s own terms; the credit is the only difference.
+              Join EDF with our referral link and you get £75, while Helios gets £100. That is EDF&apos;s
+              boosted rate for switches begun between 16 November 2026 and 5 January 2027; £50 each
+              side is its standard rate. You switch on EDF&apos;s own terms; the credit is the only
+              difference.
             </p>
             <div className="mt-6">
               <ExternalLink href={EDF_REFERRAL}>Claim £75 credit</ExternalLink>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-helios-dark/60">
-              The amount, eligibility and timing of the credit are set by EDF, not by Helios. Check
-              EDF&apos;s terms before you switch.
+              The amount, eligibility and timing of the credit are set by EDF, not by Helios, and were
+              read from its refer-a-friend page on 1 December 2026. Check EDF&apos;s terms before you
+              switch.
             </p>
           </article>
 

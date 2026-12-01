@@ -99,11 +99,11 @@ const IFS_PRICES: EvidenceSource = {
 };
 
 const NREL_DEGRADATION: EvidenceSource = {
-  label: "NREL, Photovoltaic degradation rates: an analytical review",
+  label: "National Laboratory of the Rockies (NREL until December 2025), photovoltaic degradation rates",
   detail:
-    "Nearly 2,000 field measurements, median degradation 0.5% a year, which is the rate this model charges.",
+    "Nearly 2,000 field measurements, median degradation 0.5% a year, which is the rate this model charges. Published in 2012 as the National Renewable Energy Laboratory; the laboratory was renamed the National Laboratory of the Rockies in December 2025 and nrel.gov was retired in May 2026, which is why the link is on nlr.gov.",
   url: "https://docs.nlr.gov/docs/fy12osti/51664.pdf",
-  read: "read 28 November 2026",
+  read: "read 1 December 2026",
 };
 
 const EST_SOLAR: EvidenceSource = {
@@ -195,7 +195,7 @@ export const CALCULATOR_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.energyPriceRise * 100,
     )}% a year in real terms while output falls ${(ENERGY.panelDegradationPerYear * 100).toFixed(
       1,
-    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. The page also prints the flat-price answer, which is capital divided by year one. The price rise and the inverter price are model assumptions; the decline is NREL's median and the year is the Energy Saving Trust's.`,
+    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. The page also prints the flat-price answer, which is capital divided by year one. The price rise and the inverter price are model assumptions; the decline is NLR's median (NREL until December 2025) and the year is the Energy Saving Trust's.`,
   },
   {
     label: "Finance",
@@ -283,7 +283,7 @@ export const ROOF_DESIGNER_ASSUMPTIONS: EvidenceItem[] = [
       ENERGY.energyPriceRise * 100,
     )}% a year in real terms while output falls ${(ENERGY.panelDegradationPerYear * 100).toFixed(
       1,
-    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. No battery, finance or tariff change beyond the shared rates. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. Model assumptions, on NREL's decline and the Energy Saving Trust's replacement year.`,
+    )}% a year, with a replacement inverter at year ${ENERGY.inverterReplacementYear}. No battery, finance or tariff change beyond the shared rates. A payback not reached by year ${ENERGY.lifetimeYears} is reported as never. Model assumptions, on NLR's decline and the Energy Saving Trust's replacement year.`,
   },
 ];
 
@@ -341,7 +341,7 @@ export const SIMULATOR_ASSUMPTIONS: EvidenceItem[] = [
       CAP_REFERENCE.nextPeriod
     }, so prices plainly move by more than the model allows for. Array output falls ${(
       ENERGY.panelDegradationPerYear * 100
-    ).toFixed(1)}% a year, NREL's median, and one inverter is replaced at year ${
+    ).toFixed(1)}% a year, NLR's median, and one inverter is replaced at year ${
       ENERGY.inverterReplacementYear
     } for ${gbp.format(ENERGY.inverterReplacementFloor)} plus ${gbp.format(
       ENERGY.inverterReplacementPerKwp,

@@ -1,0 +1,55 @@
+name: Weekly checks
+
+# The site's promise is that every figure traces to the shared model or to a
+# dated document. Models drift and documents move, so both are checked on a
+# schedule rather than only at the moment something is edited.
+
+on:
+  schedule:
+    # Mondays at 07:00 UTC.
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-checks
+  cancel-in-progress: false
+
+jobs:
+  model-and-sources:
+    name: Model invariants and source links
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Model invariants
+        run: bun scripts/check-model.ts
+
+      - name: Typecheck
+        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+
+      - name: Source links
+        run: bun scripts/check-sources.ts
+
+      - name: Build
+        run: bun run build
+
+      - name: Live pages answer
+        run: |
+          for path in / /solar-calculator/ /roof-designer/ /ecosystem/ /library/ /support/; do
+            code=$(curl -s -o /dev/null -m 30 -w "%{http_code}" "https://heliosuk.netlify.app${path}")
+            echo "${code} ${path}"
+            [ "${code}" = "200" ] || exit 1
+          done

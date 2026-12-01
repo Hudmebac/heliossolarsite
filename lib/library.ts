@@ -748,7 +748,7 @@ export const ARTICLES: Article[] = [
       { type: "h", text: "What each supplier is charging" },
       {
         type: "p",
-        text: "No ranking, no referral fee, no affiliate link, and the list is alphabetical. The rates below are the suppliers' own published figures, for the region and date in the last column. Every supplier prices by region and by payment method, so read them as the shape of the market rather than a quote for your address.",
+        text: "No ranking, no referral link and no affiliate tag on any supplier here, and the list is alphabetical. The rates below are the suppliers' own published figures, for the region and date in the last column. Every supplier prices by region and by payment method, so read them as the shape of the market rather than a quote for your address.",
       },
       {
         type: "table",

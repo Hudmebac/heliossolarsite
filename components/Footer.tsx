@@ -15,7 +15,7 @@ export default function Footer() {
         />
 
         <blockquote className="mx-auto mt-8 max-w-2xl text-center font-serif text-2xl leading-snug tracking-tight sm:text-3xl">
-          “We don’t sell panels. We don’t take commissions.
+          “We don’t sell panels. No installer pays us.
           <span className="text-helios-dark/55"> We provide the truth.</span>”
         </blockquote>
 

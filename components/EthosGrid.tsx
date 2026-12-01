@@ -3,7 +3,7 @@ import Reveal from "./Reveal";
 const principles = [
   {
     title: "Unbiased by construction",
-    desc: "No commissions, no referral fees, no installer advertising. Independence is not a claim we make; it is the only way the economics of this site work.",
+    desc: "No installer commissions and no installer referral fees: no installer or manufacturer can buy a mention, a ranking or a lead. The one paid link on the site is the EDF referral, disclosed on the support page.",
   },
   {
     title: "Truth over convenience",

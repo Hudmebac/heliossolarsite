@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev -p 4620",
     "build": "next build",
-    "start": "next start -p 4620"
+    "start": "next start -p 4620",
+    "check": "bun scripts/check-model.ts && bun scripts/check-sources.ts",
+    "check:model": "bun scripts/check-model.ts",
+    "check:sources": "bun scripts/check-sources.ts"
   },
   "dependencies": {
     "framer-motion": "11.11.17",

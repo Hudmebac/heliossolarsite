@@ -184,6 +184,7 @@ Set it before the build, not at runtime. It feeds `metadataBase`, canonicals, Op
 ├── scripts/
 │   ├── check-contrast.mjs    # measured WCAG ratios for the theme tokens
 │   ├── check-model.ts        # calculator and simulator arithmetic checks
+│   ├── check-sources.ts      # every cited source still resolves
 │   ├── make-favicon.mjs      # generates the ico, SVG and touch icon
 │   └── make-og.mjs           # regenerates the social card
 ├── worker.js                 # Cloudflare Worker that serves out/
@@ -307,6 +308,7 @@ Default theme values: paper `231 231 231`, surface `247 247 247`, ink `10 10 10`
 ```bash
 ./node_modules/.bin/tsc --noEmit -p tsconfig.json
 bun scripts/check-model.ts
+bun scripts/check-sources.ts
 bun run build
 node scripts/check-contrast.mjs
 ```
@@ -321,6 +323,10 @@ node scripts/check-contrast.mjs
 - a battery or a bigger array never makes the standard-rate bill worse;
 - the calculator and the simulator return the same generation and saving for the same inputs;
 - an evening peak rate costs more than the flat rate when there is no storage.
+
+`scripts/check-sources.ts` walks the same modules the pages render from, so a source added to `lib/library.ts` or to an evidence panel is checked without being registered anywhere else. It fetches every cited URL, fails on a link that is broken or unreachable, and prints separately the sites that refuse automated requests, which have to be opened by hand. It also flags an evidence source with no read date.
+
+`.github/workflows/weekly-checks.yml` runs the model checks, the typecheck, the source check, the build and a smoke test of the live pages every Monday at 07:00 UTC, and on demand from the Actions tab. That is how a document that moves, or a site that goes down, is noticed between edits rather than only when someone next touches the code.
 
 There is no browser test suite. The map geometry, the rectangle layout and the contrast tokens are the next things worth covering. Until then, any change to `lib/energy.ts` should be run through this script and checked in all three tools with the same inputs.
 
